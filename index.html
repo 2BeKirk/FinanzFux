@@ -108,6 +108,27 @@
         .brand-title span { color: var(--orange); }
         .brand-sub { font-size: 0.74rem; color: var(--text-muted); margin-top: 2px; font-weight: 500; }
 
+        .cloud-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 5px 10px;
+            border-radius: 999px;
+            font-size: 0.73rem;
+            font-weight: 700;
+            border: 1px solid var(--border-strong);
+            background: var(--bg-surface);
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: all 0.15s ease;
+            white-space: nowrap;
+        }
+        .cloud-pill:hover { border-color: var(--blue); color: var(--blue); }
+        .cloud-pill.synced { background: var(--green-soft); border-color: var(--green-border); color: var(--green); }
+        .cloud-pill.busy { background: var(--blue-soft); border-color: var(--blue-border); color: var(--blue); }
+        .cloud-pill.pending { background: var(--amber-soft); border-color: var(--amber-border); color: var(--amber); }
+        .cloud-pill.error { background: var(--red-soft); border-color: var(--red-border); color: var(--red); }
+
         .desktop-nav {
             display: none;
             background: var(--bg-page);
@@ -600,6 +621,7 @@
                     <div class="brand-title">Finanz<span>Fux</span></div>
                     <div id="header-date" class="brand-sub">Kontokalkulation & Zukunftsplaner</div>
                 </div>
+                <button type="button" id="header-cloud-pill" class="cloud-pill" onclick="jumpToCloudSync()" title="Zum Cloud-Sync springen">☁️ Lokal</button>
             </div>
 
             <nav class="desktop-nav" aria-label="Hauptnavigation">
@@ -992,13 +1014,24 @@
         <section id="tab-manage" class="tab-view">
 
             <!-- Cloud-Sync (Privater GitHub Gist) -->
-            <div class="card card-blue">
+            <div id="cloud-sync-card" class="card card-blue">
                 <div class="card-header">
                     <div>
                         <div class="card-title" style="color:var(--blue);">☁️ Cloud-Sync (Privater GitHub Gist)</div>
-                        <div class="card-sub">Synchronisiere deinen Datenstand sicher zwischen PC und Smartphone über einen geheimen Gist. Token & Gist-ID bleiben ausschließlich lokal in deinem Browser gespeichert.</div>
+                        <div class="card-sub">Synchronisiert deinen Datenstand vollautomatisch zwischen PC und Smartphone über einen geheimen Gist. Token &amp; Gist-ID bleiben ausschließlich lokal in deinem Browser gespeichert.</div>
                     </div>
-                    <span class="badge badge-blue">Privat · Secret Gist</span>
+                    <span class="badge badge-blue">Auto-Sync · Zeitstempel-Schutz</span>
+                </div>
+
+                <div style="display:flex; flex-wrap:wrap; gap:14px; margin-bottom:14px; padding:10px 12px; background:#ffffff; border:1px solid var(--blue-border); border-radius:var(--radius-sm);">
+                    <label class="toggle-label" style="font-size:0.83rem;">
+                        <input type="checkbox" id="gh-auto-pull-toggle" checked onchange="onGhAutoSettingChange('autoPull', this.checked)">
+                        <span>Beim Start automatisch aus Cloud laden</span>
+                    </label>
+                    <label class="toggle-label" style="font-size:0.83rem;">
+                        <input type="checkbox" id="gh-auto-push-toggle" checked onchange="onGhAutoSettingChange('autoPush', this.checked)">
+                        <span>Änderungen automatisch in Cloud speichern (3 Sek.)</span>
+                    </label>
                 </div>
 
                 <div class="grid-2" style="gap:12px; margin-bottom:12px;">
@@ -1010,15 +1043,15 @@
                         </div>
                     </div>
                     <div>
-                        <label class="field-label" for="gh-gist-id-input">Gist-ID (wird automatisch erkannt & gespeichert)</label>
+                        <label class="field-label" for="gh-gist-id-input">Gist-ID (wird automatisch erkannt &amp; gespeichert)</label>
                         <input type="text" id="gh-gist-id-input" placeholder="Wird beim ersten Sync automatisch gefüllt" autocomplete="off" oninput="onGhCredInput('gistId', this.value)">
                     </div>
                 </div>
 
                 <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
                     <div style="display:flex; flex-wrap:wrap; gap:8px;">
-                        <button type="button" id="gh-push-btn" class="btn btn-primary" onclick="pushToGitHubGist()">↑ In Cloud speichern</button>
-                        <button type="button" id="gh-pull-btn" class="btn btn-blue" onclick="pullFromGitHubGist()">↓ Aus Cloud laden</button>
+                        <button type="button" id="gh-push-btn" class="btn btn-primary" onclick="pushToGitHubGist({ silent: false })">↑ Jetzt in Cloud speichern</button>
+                        <button type="button" id="gh-pull-btn" class="btn btn-blue" onclick="pullFromGitHubGist({ silent: false, force: true })">↓ Jetzt aus Cloud laden</button>
                     </div>
                     <div id="gh-sync-status" style="font-size:0.78rem; font-weight:600; color:var(--text-secondary);">Bereit für Cloud-Sync.</div>
                 </div>
@@ -1166,6 +1199,7 @@
         function getDefaultState() {
             const nextMonths = getNext12Months();
             return {
+                updatedAt: 0,
                 settings: {
                     nextPayday: getEndOfMonthISO(),
                     foodMonthly: 300,
@@ -1187,7 +1221,7 @@
                     { id: 'exp_internet', name: 'Internet', type: 'expense', amount: 12.00, months: [...ALL_MONTHS], paid: false, monthOverride: null },
                     { id: 'exp_trading', name: 'Trading', type: 'expense', amount: 50.00, months: [...ALL_MONTHS], paid: true, monthOverride: null },
                     { id: 'exp_media', name: 'Media', type: 'expense', amount: 19.00, months: [...ALL_MONTHS], paid: false, monthOverride: null },
-                    { id: 'exp_kredit', name: 'Kredit', type: 'expense', amount: 200.00, months: [...ALL_MONTHS], paid: false, monthOverride: null },
+                    { id: 'exp_kredit', name: 'Kredit', type: 'expense', amount: 196.00, months: [...ALL_MONTHS], paid: false, monthOverride: null },
                     { id: 'exp_autofin', name: 'Finanzierung Auto', type: 'expense', amount: 95.00, months: [...ALL_MONTHS], paid: true, monthOverride: null },
                     { id: 'exp_music', name: 'Music', type: 'expense', amount: 15.00, months: [...ALL_MONTHS], paid: false, monthOverride: null },
                     { id: 'exp_handy', name: 'Handy', type: 'expense', amount: 11.00, months: [...ALL_MONTHS], paid: false, monthOverride: null },
@@ -1236,6 +1270,7 @@
                 return {
                     ...def,
                     ...parsed,
+                    updatedAt: typeof parsed.updatedAt === 'number' ? parsed.updatedAt : 0,
                     settings: { ...def.settings, ...(parsed.settings || {}) },
                     selfEmp: {
                         ...def.selfEmp,
@@ -1251,56 +1286,51 @@
             }
         }
 
-        function saveState() {
+        function saveState(options = {}) {
+            const skipAutoPush = !!options.skipAutoPush;
+            if (!options.preserveTimestamp) {
+                state.updatedAt = Date.now();
+            }
             try {
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
             } catch (e) {
                 showToast('Speichern im Browser fehlgeschlagen.', 'error');
             }
+            if (!skipAutoPush) {
+                scheduleAutoCloudPush();
+            }
         }
 
         /* =====================================================================
-           2. HILFSFUNKTIONEN
+           2. HILFSFUNKTIONEN (WÄHRUNG, DATUM, TOAST, MODAL, ESCAPE)
            ===================================================================== */
-        function fmtEuro(val) {
-            const n = Number(val) || 0;
-            return n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
-        }
-
-        function fmtEuroShort(val) {
-            const n = Math.round(Number(val) || 0);
-            return n.toLocaleString('de-DE') + ' €';
-        }
-
-        function num(val) {
-            const p = parseFloat(val);
-            return isNaN(p) ? 0 : p;
-        }
-
         function escHtml(str) {
-            return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
         }
 
-        function calculateRemainingDays() {
-            const today = new Date();
-            today.setHours(0, 0, 0, 0);
-            const iso = state.settings.nextPayday || getEndOfMonthISO();
-            const parts = iso.split('-');
-            const target = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
-            target.setHours(0, 0, 0, 0);
-            return Math.max(0, Math.ceil((target - today) / (1000 * 60 * 60 * 24)));
+        function formatEuro(val) {
+            const num = Number(val) || 0;
+            return num.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
         }
 
-        function showToast(msg, type = 'success') {
+        function showToast(message, type = 'success') {
             const box = document.getElementById('toast-box');
+            if (!box) return;
             const el = document.createElement('div');
-            el.className = `toast ${type}`;
-            el.textContent = msg;
+            el.className = 'toast' + (type === 'error' ? ' error' : type === 'success' ? ' success' : '');
+            el.textContent = message;
             box.appendChild(el);
-            setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 250); }, 2600);
+            setTimeout(() => {
+                el.style.opacity = '0';
+                setTimeout(() => el.remove(), 260);
+            }, 3000);
         }
 
-        function openConfirm(title, text, onConfirm) {
+        function openConfirm(title, text, onOk) {
             const backdrop = document.getElementById('modal-backdrop');
             document.getElementById('modal-title').textContent = title;
             document.getElementById('modal-text').textContent = text;
@@ -1308,21 +1338,48 @@
 
             const okBtn = document.getElementById('modal-ok');
             const cancelBtn = document.getElementById('modal-cancel');
-            const close = () => { backdrop.classList.remove('open'); okBtn.onclick = null; cancelBtn.onclick = null; };
+
+            const close = () => {
+                backdrop.classList.remove('open');
+                okBtn.onclick = null;
+                cancelBtn.onclick = null;
+            };
+
             cancelBtn.onclick = close;
-            okBtn.onclick = () => { close(); onConfirm(); };
+            okBtn.onclick = () => {
+                close();
+                onOk();
+            };
+        }
+
+        function getRemainingDays() {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const targetStr = state.settings.nextPayday || getEndOfMonthISO();
+            const parts = targetStr.split('-').map(Number);
+            const target = parts.length === 3
+                ? new Date(parts[0], parts[1] - 1, parts[2])
+                : new Date(targetStr);
+            target.setHours(0, 0, 0, 0);
+            const diff = Math.ceil((target - today) / (1000 * 60 * 60 * 24));
+            return Math.max(0, isNaN(diff) ? 0 : diff);
         }
 
         /* =====================================================================
-           3. NAVIGATION (4 TABS)
+           3. TAB-STEUERUNG
            ===================================================================== */
         function switchTab(tab) {
             activeTab = tab;
-            ['current', 'forecast', 'selfemp', 'manage'].forEach(t => {
-                document.getElementById(`tab-${t}`).classList.toggle('active', t === tab);
-                document.getElementById(`dnav-${t}`).classList.toggle('active', t === tab);
-                document.getElementById(`mnav-${t}`).classList.toggle('active', t === tab);
+            const tabs = ['current', 'forecast', 'selfemp', 'manage'];
+            tabs.forEach(t => {
+                const section = document.getElementById(`tab-${t}`);
+                if (section) section.classList.toggle('active', t === tab);
+                const dBtn = document.getElementById(`dnav-${t}`);
+                if (dBtn) dBtn.classList.toggle('active', t === tab);
+                const mBtn = document.getElementById(`mnav-${t}`);
+                if (mBtn) mBtn.classList.toggle('active', t === tab);
             });
+
             if (tab === 'current') renderCurrentTab();
             if (tab === 'forecast') renderForecastTab();
             if (tab === 'selfemp') renderSelfEmpTab();
@@ -1330,129 +1387,182 @@
         }
 
         /* =====================================================================
-           4. TAB 1: AKTUELLE LAGE
+           4. TAB 1: AKTUELLE LAGE (TAGES-COCKPIT)
            ===================================================================== */
         function renderCurrentTab() {
-            const currentMonth = new Date().getMonth() + 1;
-            document.getElementById('current-month-label').textContent = MONTHS_FULL[currentMonth - 1];
+            const now = new Date();
+            const currentMonthNum = now.getMonth() + 1;
+            const monthLabelEl = document.getElementById('current-month-label');
+            if (monthLabelEl) monthLabelEl.textContent = MONTHS_FULL[currentMonthNum - 1];
+
+            // Liquide Konten rendern
+            const liqContainer = document.getElementById('liquid-accounts-container');
+            liqContainer.innerHTML = state.liquidAccounts.map(acc => `
+                <div class="row-item">
+                    <div class="item-main">
+                        <div class="item-label">${escHtml(acc.name)}</div>
+                    </div>
+                    <div class="euro-wrap">
+                        <input type="number" step="0.01" value="${acc.balance}" oninput="onLiquidAccountInput('${acc.id}', this.value)">
+                    </div>
+                </div>
+            `).join('');
+
+            // Kalender & Einstellungen befüllen
             document.getElementById('input-payday').value = state.settings.nextPayday || getEndOfMonthISO();
             document.getElementById('input-food-monthly').value = state.settings.foodMonthly;
             document.getElementById('input-fuel-km').value = state.settings.fuelKm;
             document.getElementById('input-fuel-price').value = state.settings.fuelPrice;
             document.getElementById('input-fuel-cons').value = state.settings.fuelConsumption;
 
-            // Liquide Konten
-            document.getElementById('liquid-accounts-container').innerHTML = state.liquidAccounts.map(acc => `
-                <div class="row-item">
-                    <div class="item-main"><div class="item-label">${escHtml(acc.name)}</div></div>
-                    <div class="euro-wrap">
-                        <input type="number" step="0.01" value="${acc.balance}" oninput="onLiquidInput('${acc.id}', this.value)">
-                    </div>
-                </div>
-            `).join('');
-
-            // Fällige Fixkosten
-            const dueItems = state.items.filter(item =>
-                item.type === 'expense' && Array.isArray(item.months) && item.months.includes(currentMonth)
+            // Checkliste der wiederkehrenden Ausgaben für aktuellen Monat
+            const dueExpenses = state.items.filter(item =>
+                item.type === 'expense' && Array.isArray(item.months) && item.months.includes(currentMonthNum)
             );
 
-            document.getElementById('checklist-container').innerHTML = dueItems.length === 0
-                ? '<p style="font-size:0.84rem; color:var(--text-muted);">Keine fälligen Fixkosten für diesen Monat.</p>'
-                : dueItems.map(item => {
-                    const effective = (item.monthOverride !== null && item.monthOverride !== undefined && item.monthOverride !== '')
-                        ? item.monthOverride : item.amount;
-                    const badge = item.months.length < 12
-                        ? `<span class="badge badge-purple">${item.months.length === 4 ? 'Quartal' : item.months.length === 1 ? 'Jährlich' : 'Periodisch'}</span>`
-                        : '';
-                    return `
-                        <div id="chk-row-${item.id}" class="row-item ${item.paid ? 'is-paid' : ''}">
-                            <button type="button" id="chk-btn-${item.id}" class="check-btn ${item.paid ? 'checked' : ''}" onclick="toggleExpensePaid('${item.id}')" aria-label="Abhaken">
-                                ${item.paid ? '✓' : ''}
-                            </button>
-                            <div class="item-main">
-                                <div class="item-label">${escHtml(item.name)} ${badge}</div>
-                                <div class="item-hint">Regelbetrag: ${fmtEuro(item.amount)}</div>
-                            </div>
-                            <div class="euro-wrap">
-                                <input type="number" step="0.01" value="${effective}" oninput="onExpenseOverrideInput('${item.id}', this.value)">
-                            </div>
+            const checklistEl = document.getElementById('checklist-container');
+            checklistEl.innerHTML = dueExpenses.map(item => {
+                const eff = (item.monthOverride !== null && item.monthOverride !== undefined && item.monthOverride !== '')
+                    ? Number(item.monthOverride)
+                    : Number(item.amount);
+                const cycleBadge = item.months.length === 12
+                    ? ''
+                    : item.months.length === 4
+                        ? '<span class="badge badge-purple">Quartal</span>'
+                        : item.months.length === 1
+                            ? '<span class="badge badge-blue">Jährlich</span>'
+                            : `<span class="badge badge-amber">${item.months.length}×/Jahr</span>`;
+
+                return `
+                    <div id="chk-row-${item.id}" class="row-item ${item.paid ? 'is-paid' : ''}">
+                        <button type="button" id="chk-btn-${item.id}" class="check-btn ${item.paid ? 'checked' : ''}" onclick="toggleExpensePaid('${item.id}')">
+                            ${item.paid ? '✓' : ''}
+                        </button>
+                        <div class="item-main">
+                            <div class="item-label">${escHtml(item.name)} ${cycleBadge}</div>
+                            <div class="item-hint">Regelbetrag: ${formatEuro(item.amount)}</div>
                         </div>
-                    `;
-                }).join('');
+                        <div class="euro-wrap">
+                            <input type="number" step="0.01" value="${eff}" oninput="onExpenseOverrideInput('${item.id}', this.value)" title="Betrag für diesen Monat anpassen">
+                        </div>
+                    </div>
+                `;
+            }).join('');
 
             renderOneTimeList();
-            updateCurrentKPIs();
+            recalcCurrentKPIs();
         }
 
         function renderOneTimeList() {
-            const box = document.getElementById('onetime-list-container');
-            box.innerHTML = state.currentOneTime.map(ot => `
-                <div id="ot-row-${ot.id}" class="row-item ${ot.paid ? 'is-paid' : ''}" style="padding:7px 0;">
-                    <button type="button" id="ot-btn-${ot.id}" class="check-btn ${ot.paid ? 'checked' : ''}" onclick="toggleOneTimePaid('${ot.id}')">${ot.paid ? '✓' : ''}</button>
+            const container = document.getElementById('onetime-list-container');
+            if (!container) return;
+            if (state.currentOneTime.length === 0) {
+                container.innerHTML = '';
+                return;
+            }
+            container.innerHTML = state.currentOneTime.map(ot => `
+                <div class="row-item ${ot.paid ? 'is-paid' : ''}" style="padding:7px 0;">
+                    <button type="button" class="check-btn ${ot.paid ? 'checked' : ''}" onclick="toggleOneTimePaid('${ot.id}')">
+                        ${ot.paid ? '✓' : ''}
+                    </button>
                     <div class="item-main">
-                        <div class="item-label" style="font-size:0.85rem;">${escHtml(ot.name)} <span class="badge badge-orange">Einmalig</span></div>
+                        <div class="item-label">${escHtml(ot.name)} <span class="badge badge-orange">Einmalig</span></div>
                     </div>
-                    <span style="font-weight:800; font-size:0.86rem;">${fmtEuro(ot.amount)}</span>
-                    <button type="button" class="btn btn-danger-soft btn-sm" onclick="deleteCurrentOneTime('${ot.id}')">×</button>
+                    <strong style="font-size:0.86rem;">${formatEuro(ot.amount)}</strong>
+                    <button type="button" class="btn btn-danger-soft btn-sm" onclick="deleteOneTime('${ot.id}')" title="Entfernen">×</button>
                 </div>
             `).join('');
         }
 
-        function updateCurrentKPIs() {
-            const currentMonth = new Date().getMonth() + 1;
-            const restDays = calculateRemainingDays();
-            const dayWord = restDays === 1 ? 'Tag' : 'Tage';
+        function recalcCurrentKPIs() {
+            const currentMonthNum = new Date().getMonth() + 1;
+            const days = getRemainingDays();
+            const daysText = `noch ${days} ${days === 1 ? 'Tag' : 'Tage'}`;
 
-            const liquidSum = state.liquidAccounts.reduce((s, a) => s + num(a.balance), 0);
+            document.getElementById('payday-days-pill').textContent = daysText;
+            document.getElementById('kpi-days-badge').textContent = daysText;
 
-            let openFixedSum = 0;
+            const totalLiquid = state.liquidAccounts.reduce((sum, a) => sum + (Number(a.balance) || 0), 0);
+
+            // Noch offene wiederkehrende Posten
+            let openBillsSum = 0;
             let openCount = 0;
             state.items.forEach(item => {
-                if (item.type === 'expense' && Array.isArray(item.months) && item.months.includes(currentMonth) && !item.paid) {
+                if (item.type !== 'expense') return;
+                if (!Array.isArray(item.months) || !item.months.includes(currentMonthNum)) return;
+                if (!item.paid) {
                     const eff = (item.monthOverride !== null && item.monthOverride !== undefined && item.monthOverride !== '')
-                        ? num(item.monthOverride) : num(item.amount);
-                    openFixedSum += eff;
+                        ? Number(item.monthOverride)
+                        : Number(item.amount);
+                    openBillsSum += eff || 0;
                     openCount++;
                 }
             });
 
+            // Noch offene Einmal-Ausgaben
             let openOneTimeSum = 0;
             state.currentOneTime.forEach(ot => {
-                if (!ot.paid) { openOneTimeSum += num(ot.amount); openCount++; }
+                if (!ot.paid) {
+                    openOneTimeSum += Number(ot.amount) || 0;
+                    openCount++;
+                }
             });
 
-            const foodMonthly = num(state.settings.foodMonthly);
-            const foodRest = (foodMonthly / 30) * restDays;
-            const fuelCost = (num(state.settings.fuelKm) / 100) * num(state.settings.fuelConsumption) * num(state.settings.fuelPrice);
+            // Lebensmittel & Sprit bis Geldeingang
+            const foodMonthly = Number(state.settings.foodMonthly) || 0;
+            const foodRest = (foodMonthly / 30) * days;
+            document.getElementById('food-formula-text').textContent = `${foodMonthly} € / 30 × ${days} Tage`;
+            document.getElementById('kpi-food-rest').textContent = formatEuro(foodRest);
 
-            const openTotal = openFixedSum + openOneTimeSum + foodRest + fuelCost;
-            const saldo = liquidSum - openTotal;
-            const perDay = restDays > 0 ? saldo / restDays : saldo;
+            const km = Number(state.settings.fuelKm) || 0;
+            const price = Number(state.settings.fuelPrice) || 0;
+            const cons = Number(state.settings.fuelConsumption) || 0;
+            const fuelCost = (km / 100) * cons * price;
+            document.getElementById('kpi-fuel-cost').textContent = formatEuro(fuelCost);
 
-            document.getElementById('payday-days-pill').textContent = `noch ${restDays} ${dayWord}`;
-            document.getElementById('food-formula-text').textContent = `${fmtEuroShort(foodMonthly)} / 30 × ${restDays} ${dayWord}`;
-            document.getElementById('kpi-food-rest').textContent = fmtEuro(foodRest);
-            document.getElementById('kpi-fuel-cost').textContent = fmtEuro(fuelCost);
+            const totalOpen = openBillsSum + openOneTimeSum + foodRest + fuelCost;
+            const freeSaldo = totalLiquid - totalOpen;
+            const perDay = days > 0 ? freeSaldo / days : freeSaldo;
 
-            document.getElementById('kpi-liquid').textContent = fmtEuro(liquidSum);
-            document.getElementById('kpi-open-total').textContent = `-${fmtEuro(openTotal)}`;
-            document.getElementById('kpi-open-badge').textContent = `${openCount} Posten + Variabel`;
+            document.getElementById('kpi-liquid').textContent = formatEuro(totalLiquid);
+            document.getElementById('kpi-open-badge').textContent = `${openCount} offen`;
+            document.getElementById('kpi-open-total').textContent = `-${formatEuro(totalOpen)}`;
             document.getElementById('kpi-open-breakdown').textContent =
-                `Fix ${fmtEuroShort(openFixedSum)}${openOneTimeSum > 0 ? ' · Einmal ' + fmtEuroShort(openOneTimeSum) : ''} · Essen ${fmtEuroShort(foodRest)} · Sprit ${fmtEuroShort(fuelCost)}`;
+                `Fix ${formatEuro(openBillsSum)} + Einmal ${formatEuro(openOneTimeSum)} + Essen ${formatEuro(foodRest)} + Sprit ${formatEuro(fuelCost)}`;
 
             const saldoCard = document.getElementById('kpi-saldo-card');
-            saldoCard.classList.remove('hero-pos', 'hero-neg');
-            saldoCard.classList.add(saldo >= 0 ? 'hero-pos' : 'hero-neg');
-
-            document.getElementById('kpi-saldo').textContent = fmtEuro(saldo);
-            document.getElementById('kpi-days-badge').textContent = `noch ${restDays} ${dayWord}`;
-            document.getElementById('kpi-saldo-perday').textContent = `${fmtEuro(perDay)} / Tag verfügbar`;
+            saldoCard.className = 'kpi-card ' + (freeSaldo >= 0 ? 'hero-pos' : 'hero-neg');
+            document.getElementById('kpi-saldo').textContent = formatEuro(freeSaldo);
+            document.getElementById('kpi-saldo-perday').textContent = `${formatEuro(perDay)} / Tag verfügbar`;
         }
 
-        function onPaydayChange(val) { if (!val) return; state.settings.nextPayday = val; saveState(); updateCurrentKPIs(); }
-        function setPaydayEndOfMonth() { state.settings.nextPayday = getEndOfMonthISO(); document.getElementById('input-payday').value = state.settings.nextPayday; saveState(); updateCurrentKPIs(); }
-        function onLiquidInput(id, val) { const a = state.liquidAccounts.find(x => x.id === id); if (a) { a.balance = num(val); saveState(); updateCurrentKPIs(); } }
-        function onSettingInput(key, val) { state.settings[key] = num(val); saveState(); updateCurrentKPIs(); }
+        function onLiquidAccountInput(id, val) {
+            const acc = state.liquidAccounts.find(a => a.id === id);
+            if (!acc) return;
+            acc.balance = parseFloat(val) || 0;
+            saveState();
+            recalcCurrentKPIs();
+        }
+
+        function onPaydayChange(val) {
+            if (!val) return;
+            state.settings.nextPayday = val;
+            saveState();
+            recalcCurrentKPIs();
+        }
+
+        function setPaydayEndOfMonth() {
+            state.settings.nextPayday = getEndOfMonthISO();
+            document.getElementById('input-payday').value = state.settings.nextPayday;
+            saveState();
+            recalcCurrentKPIs();
+        }
+
+        function onSettingInput(key, val) {
+            state.settings[key] = parseFloat(val) || 0;
+            saveState();
+            recalcCurrentKPIs();
+        }
 
         function toggleExpensePaid(id) {
             const item = state.items.find(i => i.id === id);
@@ -1462,632 +1572,702 @@
             const row = document.getElementById(`chk-row-${id}`);
             const btn = document.getElementById(`chk-btn-${id}`);
             if (row) row.classList.toggle('is-paid', item.paid);
-            if (btn) { btn.classList.toggle('checked', item.paid); btn.textContent = item.paid ? '✓' : ''; }
-            updateCurrentKPIs();
+            if (btn) {
+                btn.classList.toggle('checked', item.paid);
+                btn.textContent = item.paid ? '✓' : '';
+            }
+            recalcCurrentKPIs();
         }
 
         function onExpenseOverrideInput(id, val) {
             const item = state.items.find(i => i.id === id);
             if (!item) return;
-            item.monthOverride = val === '' ? null : num(val);
+            item.monthOverride = val === '' ? null : (parseFloat(val) || 0);
             saveState();
-            updateCurrentKPIs();
+            recalcCurrentKPIs();
         }
 
         function addCurrentOneTime() {
-            const name = document.getElementById('ot-name').value.trim();
-            const amount = num(document.getElementById('ot-amount').value);
-            if (!name || amount <= 0) { showToast('Bitte Bezeichnung und Betrag > 0 eingeben.', 'error'); return; }
+            const nameEl = document.getElementById('ot-name');
+            const amtEl = document.getElementById('ot-amount');
+            const name = nameEl.value.trim();
+            const amount = parseFloat(amtEl.value);
+            if (!name || isNaN(amount) || amount <= 0) {
+                showToast('Bitte Bezeichnung und Betrag eingeben.', 'error');
+                return;
+            }
             state.currentOneTime.push({ id: 'ot_' + Date.now(), name, amount, paid: false });
-            document.getElementById('ot-name').value = '';
-            document.getElementById('ot-amount').value = '';
+            nameEl.value = '';
+            amtEl.value = '';
             saveState();
             renderOneTimeList();
-            updateCurrentKPIs();
+            recalcCurrentKPIs();
         }
 
         function toggleOneTimePaid(id) {
-            const ot = state.currentOneTime.find(x => x.id === id);
+            const ot = state.currentOneTime.find(o => o.id === id);
             if (!ot) return;
             ot.paid = !ot.paid;
             saveState();
-            const row = document.getElementById(`ot-row-${id}`);
-            const btn = document.getElementById(`ot-btn-${id}`);
-            if (row) row.classList.toggle('is-paid', ot.paid);
-            if (btn) { btn.classList.toggle('checked', ot.paid); btn.textContent = ot.paid ? '✓' : ''; }
-            updateCurrentKPIs();
+            renderOneTimeList();
+            recalcCurrentKPIs();
         }
 
-        function deleteCurrentOneTime(id) {
-            state.currentOneTime = state.currentOneTime.filter(x => x.id !== id);
+        function deleteOneTime(id) {
+            state.currentOneTime = state.currentOneTime.filter(o => o.id !== id);
             saveState();
             renderOneTimeList();
-            updateCurrentKPIs();
+            recalcCurrentKPIs();
         }
 
         function confirmNewMonth() {
             openConfirm(
-                'Neuer Monat starten?',
-                'Alle fälligen Fixkosten werden wieder auf „Offen“ gesetzt, Einmal-Ausgaben geleert und der nächste Geldeingang auf das Monatsende gestellt.',
+                'Neuen Monat starten?',
+                'Alle regelmäßigen Ausgaben werden wieder auf „Offen“ gestellt, Einmal-Ausgaben gelöscht und das Datum auf das Monatsende gesetzt.',
                 () => {
-                    state.items.forEach(i => { if (i.type === 'expense') { i.paid = false; i.monthOverride = null; } });
+                    state.items.forEach(item => {
+                        item.paid = false;
+                        item.monthOverride = null;
+                    });
                     state.currentOneTime = [];
                     state.settings.nextPayday = getEndOfMonthISO();
                     saveState();
                     renderCurrentTab();
-                    showToast('Neuer Monat gestartet – alle Posten stehen wieder auf Offen.');
+                    showToast('Neuer Monat gestartet!');
                 }
             );
         }
 
         /* =====================================================================
-           5. TAB 2: MONATS-VORSCHAU (12 MONATE + SELBSTSTÄNDIGKEITS-KOPPLUNG)
+           5. TAB 2: MONATS-VORSCHAU (12 MONATE + SVG-DIAGRAMM + SONDERPOSTEN)
            ===================================================================== */
-        function computeForecastData() {
+        function populateMonthSelects() {
             const months = getNext12Months();
-            const startLiquid = state.liquidAccounts.reduce((s, a) => s + num(a.balance), 0);
-            let runningBalance = startLiquid;
-            const se = state.selfEmp;
+            if (!state.selfEmp.startMonthKey && months[0]) {
+                state.selfEmp.startMonthKey = months[0].key;
+            }
 
-            let seMonthCounter = 0;
+            const spSel = document.getElementById('sp-month');
+            if (spSel) {
+                const prev = spSel.value;
+                spSel.innerHTML = months.map(m => `<option value="${m.key}">${m.fullLabel}</option>`).join('');
+                if (prev && months.some(m => m.key === prev)) spSel.value = prev;
+            }
 
-            return months.map((m, idx) => {
-                const overrides = state.forecastOverrides[m.key] || {};
-                const isSeActive = !!se.enabled && !!se.startMonthKey && m.key >= se.startMonthKey;
-                const isSeStart = !!se.enabled && m.key === se.startMonthKey;
-                let seIndex = -1;
-                if (isSeActive) { seIndex = seMonthCounter; seMonthCounter++; }
-
-                // 1. Reguläre Einnahmen
-                const regIncomes = state.items
-                    .filter(i => i.type === 'income' && Array.isArray(i.months) && i.months.includes(m.monthNum))
-                    .map(inc => {
-                        const ov = overrides[inc.id] || {};
-                        const autoDrop = isSeActive && se.dropRegularIncome;
-                        const disabled = autoDrop ? (ov.disabled === false ? false : true) : !!ov.disabled;
-                        const hasOv = ov.amount !== undefined && ov.amount !== null && ov.amount !== '';
-                        const amount = hasOv ? num(ov.amount) : num(inc.amount);
-                        return { id: inc.id, name: inc.name, amount, baseAmount: num(inc.amount), disabled, autoDrop, hasOv: hasOv || ov.disabled !== undefined, type: 'income', isPeriodic: inc.months.length < 12 };
-                    });
-
-                // 2. Selbstständigkeits-Einnahmen (Netto-Honorar + ggf. Gründerzuschuss)
-                const seIncomes = [];
-                if (isSeActive) {
-                    const gross = num(se.grossRevenue);
-                    const taxPct = Math.min(60, Math.max(0, num(se.taxPercent)));
-                    const netHonorar = gross * (1 - taxPct / 100);
-                    seIncomes.push({
-                        id: 'se_net',
-                        name: `Netto-Honorar (nach ${taxPct}% Steuer)`,
-                        amount: netHonorar,
-                        type: 'income',
-                        isSeItem: true
-                    });
-                    if (se.gzEnabled && seIndex < num(se.gzMonths)) {
-                        seIncomes.push({
-                            id: 'se_gz',
-                            name: `Gründerzuschuss (Monat ${seIndex + 1}/${num(se.gzMonths)})`,
-                            amount: num(se.gzAmount),
-                            type: 'income',
-                            isSeItem: true
-                        });
-                    }
+            ['fc-se-start-month', 'se-start-month'].forEach(selId => {
+                const el = document.getElementById(selId);
+                if (!el) return;
+                el.innerHTML = months.map(m => `<option value="${m.key}">${m.fullLabel}</option>`).join('');
+                if (months.some(m => m.key === state.selfEmp.startMonthKey)) {
+                    el.value = state.selfEmp.startMonthKey;
                 }
-
-                // 3. Reguläre Ausgaben + Lebensmittel
-                const regExpenses = state.items
-                    .filter(i => i.type === 'expense' && Array.isArray(i.months) && i.months.includes(m.monthNum))
-                    .map(exp => {
-                        const ov = overrides[exp.id] || {};
-                        const isRent = !!exp.isRent || exp.name.toLowerCase().includes('miete');
-                        const autoDrop = isSeActive && se.dropRent && isRent;
-                        const disabled = autoDrop ? (ov.disabled === false ? false : true) : !!ov.disabled;
-                        const hasOv = ov.amount !== undefined && ov.amount !== null && ov.amount !== '';
-                        const amount = hasOv ? num(ov.amount) : num(exp.amount);
-                        return { id: exp.id, name: exp.name, amount, baseAmount: num(exp.amount), disabled, autoDrop, hasOv: hasOv || ov.disabled !== undefined, type: 'expense', isPeriodic: exp.months.length < 12 };
-                    });
-
-                // Lebensmittelbudget als regulärer Posten in der Vorschau
-                const foodOv = overrides['__food'] || {};
-                const foodHasOv = foodOv.amount !== undefined && foodOv.amount !== null && foodOv.amount !== '';
-                regExpenses.push({
-                    id: '__food',
-                    name: 'Lebensmittel-Budget',
-                    amount: foodHasOv ? num(foodOv.amount) : num(state.settings.foodMonthly),
-                    baseAmount: num(state.settings.foodMonthly),
-                    disabled: !!foodOv.disabled,
-                    autoDrop: false,
-                    hasOv: foodHasOv || foodOv.disabled !== undefined,
-                    type: 'expense',
-                    isPeriodic: false
-                });
-
-                // 4. Zusätzliche Selbstständigen-Kosten
-                const seExpenses = [];
-                if (isSeActive) {
-                    (se.extraCosts || []).forEach(c => {
-                        seExpenses.push({
-                            id: 'se_cost_' + c.id,
-                            name: c.name,
-                            amount: num(c.amount),
-                            type: 'expense',
-                            isSeItem: true
-                        });
-                    });
-                }
-
-                // 5. Sonderposten
-                const specials = state.forecastSpecials.filter(sp => sp.monthKey === m.key);
-
-                const incSum = regIncomes.reduce((s, i) => s + (i.disabled ? 0 : i.amount), 0)
-                    + seIncomes.reduce((s, i) => s + i.amount, 0)
-                    + specials.filter(sp => sp.type === 'income').reduce((s, sp) => s + num(sp.amount), 0);
-
-                const expSum = regExpenses.reduce((s, e) => s + (e.disabled ? 0 : e.amount), 0)
-                    + seExpenses.reduce((s, e) => s + e.amount, 0)
-                    + specials.filter(sp => sp.type === 'expense').reduce((s, sp) => s + num(sp.amount), 0);
-
-                const saldo = incSum - expSum;
-                runningBalance += saldo;
-
-                return { ...m, idx, isSeActive, isSeStart, regIncomes, seIncomes, regExpenses, seExpenses, specials, incSum, expSum, saldo, endBalance: runningBalance };
             });
         }
 
-        function syncSelfEmpSelects() {
+        function buildForecastData() {
             const months = getNext12Months();
-            if (!state.selfEmp.startMonthKey || !months.some(m => m.key === state.selfEmp.startMonthKey)) {
-                state.selfEmp.startMonthKey = months[0].key;
-            }
-            const opts = months.map(m => `<option value="${m.key}">${m.shortLabel}</option>`).join('');
-            ['fc-se-start-month', 'se-start-month'].forEach(id => {
-                const el = document.getElementById(id);
-                if (el) { el.innerHTML = opts; el.value = state.selfEmp.startMonthKey; }
+            const startLiquid = state.liquidAccounts.reduce((s, a) => s + (Number(a.balance) || 0), 0);
+            let runningBalance = startLiquid;
+
+            const se = state.selfEmp;
+            const startIdx = months.findIndex(m => m.key === se.startMonthKey);
+
+            return months.map((m, idx) => {
+                const isSeActive = se.enabled && startIdx !== -1 && idx >= startIdx;
+                const seMonthIndex = isSeActive ? (idx - startIdx) : -1;
+                const overrides = state.forecastOverrides[m.key] || {};
+
+                const entries = [];
+
+                // 1. Reguläre Einnahmen & Ausgaben
+                state.items.forEach(item => {
+                    if (!Array.isArray(item.months) || !item.months.includes(m.monthNum)) return;
+
+                    // Selbstständigkeits-Übergang prüfen
+                    if (isSeActive && item.type === 'income' && se.dropRegularIncome) return;
+                    if (isSeActive && item.isRent && se.dropRent) return;
+
+                    const ov = overrides[item.id] || {};
+                    const disabled = !!ov.disabled;
+                    const amount = (ov.amount !== undefined && ov.amount !== null && ov.amount !== '')
+                        ? Number(ov.amount)
+                        : Number(item.amount);
+
+                    entries.push({
+                        entryId: item.id,
+                        name: item.name,
+                        type: item.type,
+                        amount: amount || 0,
+                        baseAmount: Number(item.amount) || 0,
+                        disabled,
+                        editable: true,
+                        tag: item.months.length < 12 ? (item.months.length === 4 ? 'Quartal' : 'Periodisch') : null
+                    });
+                });
+
+                // 2. Lebensmittel-Monatsbudget
+                const foodBase = Number(state.settings.foodMonthly) || 0;
+                if (foodBase > 0) {
+                    const ovFood = overrides['__food__'] || {};
+                    const foodAmt = (ovFood.amount !== undefined && ovFood.amount !== '') ? Number(ovFood.amount) : foodBase;
+                    entries.push({
+                        entryId: '__food__',
+                        name: 'Lebensmittel-Budget',
+                        type: 'expense',
+                        amount: foodAmt || 0,
+                        baseAmount: foodBase,
+                        disabled: !!ovFood.disabled,
+                        editable: true,
+                        tag: 'Alltag'
+                    });
+                }
+
+                // 3. Selbstständigkeits-Posten (falls ab diesem Monat aktiv)
+                if (isSeActive) {
+                    const gross = Number(se.grossRevenue) || 0;
+                    const taxPct = Number(se.taxPercent) || 0;
+                    const taxAmt = gross * (taxPct / 100);
+
+                    if (gross > 0) {
+                        entries.push({
+                            entryId: '__se_gross__',
+                            name: 'Honorar / Umsatz (Brutto)',
+                            type: 'income',
+                            amount: gross,
+                            disabled: false,
+                            editable: false,
+                            tag: 'Selbstst.'
+                        });
+                    }
+                    if (taxAmt > 0) {
+                        entries.push({
+                            entryId: '__se_tax__',
+                            name: `Steuer- & Vorsorge-Puffer (${taxPct}%)`,
+                            type: 'expense',
+                            amount: taxAmt,
+                            disabled: false,
+                            editable: false,
+                            tag: 'Rücklage'
+                        });
+                    }
+                    if (se.gzEnabled && seMonthIndex < (Number(se.gzMonths) || 0)) {
+                        const gzAmt = Number(se.gzAmount) || 0;
+                        if (gzAmt > 0) {
+                            entries.push({
+                                entryId: '__se_gz__',
+                                name: `Gründerzuschuss (Monat ${seMonthIndex + 1}/${se.gzMonths})`,
+                                type: 'income',
+                                amount: gzAmt,
+                                disabled: false,
+                                editable: false,
+                                tag: 'Zuschuss'
+                            });
+                        }
+                    }
+                    (se.extraCosts || []).forEach(ec => {
+                        const amt = Number(ec.amount) || 0;
+                        if (amt > 0) {
+                            entries.push({
+                                entryId: ec.id,
+                                name: ec.name,
+                                type: 'expense',
+                                amount: amt,
+                                disabled: false,
+                                editable: false,
+                                tag: 'SE-Kosten'
+                            });
+                        }
+                    });
+                }
+
+                // 4. Sonderposten dieses Monats
+                const specials = state.forecastSpecials.filter(s => s.monthKey === m.key);
+                specials.forEach(sp => {
+                    entries.push({
+                        entryId: sp.id,
+                        name: sp.name,
+                        type: sp.type,
+                        amount: Number(sp.amount) || 0,
+                        disabled: false,
+                        editable: false,
+                        isSpecial: true,
+                        tag: 'Sonderposten'
+                    });
+                });
+
+                const totalIncome = entries.filter(e => !e.disabled && e.type === 'income').reduce((s, e) => s + e.amount, 0);
+                const totalExpense = entries.filter(e => !e.disabled && e.type === 'expense').reduce((s, e) => s + e.amount, 0);
+                const net = totalIncome - totalExpense;
+                runningBalance += net;
+
+                return {
+                    ...m,
+                    idx,
+                    isSeActive,
+                    isSeStart: isSeActive && seMonthIndex === 0,
+                    entries,
+                    specials,
+                    totalIncome,
+                    totalExpense,
+                    net,
+                    endBalance: runningBalance,
+                    hasOverrides: Object.keys(overrides).length > 0
+                };
             });
-            const fcToggle = document.getElementById('fc-se-toggle');
-            const seToggle = document.getElementById('se-enable-toggle');
-            if (fcToggle) fcToggle.checked = !!state.selfEmp.enabled;
-            if (seToggle) seToggle.checked = !!state.selfEmp.enabled;
+        }
+
+        function renderForecastChart(rows) {
+            const wrap = document.getElementById('forecast-chart-wrap');
+            if (!wrap) return;
+
+            const w = 960;
+            const h = 230;
+            const padL = 56;
+            const padR = 24;
+            const padT = 22;
+            const padB = 36;
+            const innerW = w - padL - padR;
+            const innerH = h - padT - padB;
+
+            const allVals = [0];
+            rows.forEach(r => {
+                allVals.push(r.net, r.endBalance);
+            });
+            const minV = Math.min(...allVals);
+            const maxV = Math.max(...allVals);
+            const span = Math.max(100, (maxV - minV) * 1.15);
+            const topV = maxV + (maxV - minV) * 0.08;
+            const yOf = val => padT + ((topV - val) / span) * innerH;
+            const zeroY = yOf(0);
+            const stepX = innerW / rows.length;
+
+            let svg = `<svg viewBox="0 0 ${w} ${h}" style="width:100%; min-width:640px; height:auto; display:block;">`;
+
+            // Nulllinie & horizontale Hilfslinien
+            svg += `<line x1="${padL}" y1="${zeroY}" x2="${w - padR}" y2="${zeroY}" stroke="#cbd5e1" stroke-width="1.5" />`;
+            svg += `<text x="${padL - 8}" y="${zeroY + 4}" text-anchor="end" font-size="11" fill="#64748b" font-weight="700">0 €</text>`;
+            svg += `<text x="${padL - 8}" y="${padT + 10}" text-anchor="end" font-size="11" fill="#64748b">${Math.round(topV).toLocaleString('de-DE')} €</text>`;
+
+            const linePoints = [];
+
+            rows.forEach((r, i) => {
+                const cx = padL + stepX * i + stepX / 2;
+                const barW = Math.min(28, stepX * 0.48);
+                const barY = r.net >= 0 ? yOf(r.net) : zeroY;
+                const barH = Math.max(2, Math.abs(yOf(r.net) - zeroY));
+                const barColor = r.net >= 0 ? '#10b981' : '#ef4444';
+
+                if (r.isSeStart) {
+                    svg += `<line x1="${padL + stepX * i}" y1="${padT}" x2="${padL + stepX * i}" y2="${h - padB}" stroke="#ea580c" stroke-width="1.5" stroke-dasharray="4 4" />`;
+                    svg += `<text x="${padL + stepX * i + 4}" y="${padT + 11}" font-size="10" fill="#ea580c" font-weight="800">Start SE</text>`;
+                }
+
+                svg += `<rect x="${cx - barW / 2}" y="${barY}" width="${barW}" height="${barH}" rx="4" fill="${barColor}" opacity="0.82">
+                    <title>${r.fullLabel}: Überschuss/Defizit ${formatEuro(r.net)}</title>
+                </rect>`;
+
+                const py = yOf(r.endBalance);
+                linePoints.push(`${cx},${py}`);
+
+                svg += `<text x="${cx}" y="${h - 12}" text-anchor="middle" font-size="11" fill="#475569" font-weight="700">${r.shortAxis}</text>`;
+            });
+
+            // Kontostands-Linie & Punkte
+            svg += `<polyline fill="none" stroke="#ea580c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="${linePoints.join(' ')}" />`;
+            rows.forEach((r, i) => {
+                const cx = padL + stepX * i + stepX / 2;
+                const py = yOf(r.endBalance);
+                svg += `<circle cx="${cx}" cy="${py}" r="4.5" fill="#ffffff" stroke="#ea580c" stroke-width="2.5">
+                    <title>${r.fullLabel}: Kontostand ${formatEuro(r.endBalance)}</title>
+                </circle>`;
+            });
+
+            svg += `</svg>`;
+            wrap.innerHTML = svg;
         }
 
         function renderForecastTab() {
-            const months = getNext12Months();
-            syncSelfEmpSelects();
-
-            const spSelect = document.getElementById('sp-month');
-            const prevSp = spSelect.value;
-            spSelect.innerHTML = months.map(m => `<option value="${m.key}">${m.shortLabel}</option>`).join('');
-            if (prevSp && months.some(m => m.key === prevSp)) spSelect.value = prevSp;
+            populateMonthSelects();
 
             const se = state.selfEmp;
-            document.getElementById('fc-se-start-wrap').style.display = se.enabled ? 'flex' : 'none';
-            const sumEl = document.getElementById('fc-se-summary');
+            document.getElementById('fc-se-toggle').checked = !!se.enabled;
+            const startWrap = document.getElementById('fc-se-start-wrap');
+            const summaryEl = document.getElementById('fc-se-summary');
+
             if (se.enabled) {
-                const netH = num(se.grossRevenue) * (1 - num(se.taxPercent) / 100);
-                sumEl.style.display = 'block';
-                sumEl.innerHTML = `Aktiv ab <strong>${months.find(m => m.key === se.startMonthKey)?.shortLabel || ''}</strong>: Netto-Honorar <strong>${fmtEuro(netH)}</strong>${se.gzEnabled ? ` + Gründerzuschuss ${fmtEuro(se.gzAmount)} (${se.gzMonths} Mon.)` : ''}${se.dropRegularIncome ? ' · Angestellten-Gehalt entfällt' : ''}${se.dropRent ? ' · Miete entfällt' : ''}`;
+                startWrap.style.display = 'flex';
+                summaryEl.style.display = 'block';
+                const netHon = (Number(se.grossRevenue) || 0) * (1 - (Number(se.taxPercent) || 0) / 100);
+                summaryEl.textContent = `Aktiv: ${formatEuro(se.grossRevenue)} Brutto (${formatEuro(netHon)} nach ${se.taxPercent}% Steuer)` +
+                    (se.gzEnabled ? ` + ${formatEuro(se.gzAmount)} Gründerzuschuss (${se.gzMonths} Mon.)` : '') +
+                    (se.dropRent ? ' · ohne Miete' : '');
             } else {
-                sumEl.style.display = 'none';
+                startWrap.style.display = 'none';
+                summaryEl.style.display = 'none';
             }
 
-            const data = computeForecastData();
-            renderForecastChart(data);
-            renderForecastMonthsList(data);
-        }
+            const rows = buildForecastData();
+            renderForecastChart(rows);
 
-        function renderForecastChart(data) {
-            const wrap = document.getElementById('forecast-chart-wrap');
-            const width = 940, height = 235;
-            const padL = 58, padR = 24, padT = 26, padB = 34;
-            const chartW = width - padL - padR;
-            const chartH = height - padT - padB;
+            const listEl = document.getElementById('forecast-months-list');
+            listEl.innerHTML = rows.map(r => {
+                const isExpanded = !!expandedMonths[r.key];
+                const netColor = r.net >= 0 ? 'var(--green)' : 'var(--red)';
+                const balColor = r.endBalance >= 0 ? 'var(--text-main)' : 'var(--red)';
 
-            const allVals = [0];
-            data.forEach(d => allVals.push(d.saldo, d.endBalance));
-            const minV = Math.min(...allVals);
-            const maxV = Math.max(...allVals);
-            const range = Math.max(100, maxV - minV);
-            const yOf = v => padT + ((maxV - v) / range) * chartH;
-            const zeroY = yOf(0);
-            const stepX = chartW / data.length;
-
-            let bars = '', linePts = [], dots = '', labels = '', seMarker = '';
-
-            data.forEach((d, idx) => {
-                const cx = padL + idx * stepX + stepX / 2;
-                const barW = Math.min(28, stepX * 0.42);
-                const yVal = yOf(d.saldo);
-                const barY = Math.min(zeroY, yVal);
-                const barH = Math.max(2, Math.abs(yVal - zeroY));
-                const barColor = d.saldo >= 0 ? '#10b981' : '#ef4444';
-
-                if (d.isSeStart) {
-                    const mx = (padL + idx * stepX).toFixed(1);
-                    seMarker = `
-                        <line x1="${mx}" y1="${padT - 8}" x2="${mx}" y2="${padT + chartH}" stroke="#ea580c" stroke-width="2" stroke-dasharray="5 4"/>
-                        <text x="${Number(mx) + 5}" y="${padT - 10}" fill="#ea580c" font-size="10.5" font-weight="800">Start Selbstständigkeit →</text>
-                    `;
-                }
-
-                bars += `<rect x="${(cx - barW / 2).toFixed(1)}" y="${barY.toFixed(1)}" width="${barW.toFixed(1)}" height="${barH.toFixed(1)}" rx="4" fill="${barColor}" opacity="0.82"><title>${d.fullLabel}: Saldo ${fmtEuro(d.saldo)}</title></rect>`;
-
-                const lineY = yOf(d.endBalance);
-                linePts.push(`${cx.toFixed(1)},${lineY.toFixed(1)}`);
-                dots += `<circle cx="${cx.toFixed(1)}" cy="${lineY.toFixed(1)}" r="4.5" fill="#ea580c" stroke="#ffffff" stroke-width="2"><title>${d.fullLabel}: Kontostand ${fmtEuro(d.endBalance)}</title></circle>`;
-                labels += `<text x="${cx.toFixed(1)}" y="${height - 10}" text-anchor="middle" fill="${d.isSeActive ? '#ea580c' : '#475569'}" font-size="11" font-weight="700">${d.shortAxis}</text>`;
-            });
-
-            const gridLines = `
-                <line x1="${padL}" y1="${padT}" x2="${width - padR}" y2="${padT}" stroke="#e2e8f0" stroke-dasharray="3 3"/>
-                <text x="${padL - 8}" y="${padT + 4}" text-anchor="end" fill="#64748b" font-size="10" font-weight="600">${fmtEuroShort(maxV)}</text>
-                <line x1="${padL}" y1="${zeroY.toFixed(1)}" x2="${width - padR}" y2="${zeroY.toFixed(1)}" stroke="#94a3b8" stroke-width="1.3"/>
-                <text x="${padL - 8}" y="${(zeroY + 4).toFixed(1)}" text-anchor="end" fill="#334155" font-size="10" font-weight="700">0 €</text>
-                <line x1="${padL}" y1="${padT + chartH}" x2="${width - padR}" y2="${padT + chartH}" stroke="#e2e8f0" stroke-dasharray="3 3"/>
-                <text x="${padL - 8}" y="${padT + chartH + 4}" text-anchor="end" fill="#64748b" font-size="10" font-weight="600">${fmtEuroShort(minV)}</text>
-            `;
-
-            wrap.innerHTML = `
-                <svg viewBox="0 0 ${width} ${height}" style="width:100%; min-width:600px; height:auto; display:block;">
-                    ${gridLines}
-                    ${seMarker}
-                    ${bars}
-                    <polyline fill="none" stroke="#ea580c" stroke-width="2.8" stroke-linejoin="round" points="${linePts.join(' ')}"/>
-                    ${dots}
-                    ${labels}
-                </svg>
-            `;
-        }
-
-        function renderForecastMonthsList(data) {
-            const container = document.getElementById('forecast-months-list');
-            container.innerHTML = data.map(m => {
-                const isExpanded = !!expandedMonths[m.key];
-                const seBadge = m.isSeActive ? '<span class="badge badge-orange">🦊 Selbstständigkeit</span>' : '';
-                const periodicBadges = m.regExpenses
-                    .filter(e => e.isPeriodic && !e.disabled)
-                    .map(e => `<span class="badge badge-purple">${escHtml(e.name)} ${fmtEuroShort(e.amount)}</span>`)
-                    .join('');
-                const specialChips = m.specials.map(sp => `
-                    <span class="special-chip ${sp.type}">
-                        ${escHtml(sp.name)} ${sp.type === 'income' ? '+' : '−'}${fmtEuroShort(sp.amount)}
-                        <button type="button" class="chip-del" onclick="event.stopPropagation(); deleteForecastSpecial('${sp.id}')" title="Löschen">×</button>
+                const chipsHtml = r.specials.map(sp => `
+                    <span class="special-chip ${sp.type}" onclick="event.stopPropagation()">
+                        ${escHtml(sp.name)} (${sp.type === 'income' ? '+' : '-'}${Math.round(sp.amount)} €)
+                        <button type="button" class="chip-del" onclick="removeForecastSpecial('${sp.id}')" title="Sonderposten löschen">×</button>
                     </span>
                 `).join('');
 
-                const saldoColor = m.saldo >= 0 ? 'var(--green)' : 'var(--red)';
-                const endColor = m.endBalance >= 0 ? 'var(--text-main)' : 'var(--red)';
+                const detailRowsHtml = r.entries.map(e => {
+                    const sign = e.type === 'income' ? '+' : '−';
+                    const amtColor = e.type === 'income' ? 'var(--green)' : 'var(--red)';
 
-                const regRows = [...m.regIncomes, ...m.regExpenses].map(item => `
-                    <div class="row-item" style="padding:7px 0; opacity:${item.disabled ? '0.45' : '1'};">
-                        <button type="button" class="check-btn ${!item.disabled ? 'checked' : ''}"
-                            onclick="toggleForecastItem('${m.key}', '${item.id}', ${item.disabled})"
-                            title="Für diesen Monat aktivieren/deaktivieren">${!item.disabled ? '✓' : ''}</button>
-                        <div class="item-main">
-                            <div class="item-label" style="font-size:0.84rem;">
-                                ${escHtml(item.name)}
-                                <span class="badge ${item.type === 'income' ? 'badge-green' : 'badge-amber'}">${item.type === 'income' ? 'Einnahme' : 'Ausgabe'}</span>
-                                ${item.autoDrop ? '<span class="badge badge-orange">Entfällt (SE)</span>' : ''}
+                    if (e.editable) {
+                        return `
+                            <div class="row-item ${e.disabled ? 'is-paid' : ''}" style="padding:7px 0;">
+                                <button type="button" class="check-btn ${!e.disabled ? 'checked' : ''}"
+                                    onclick="toggleForecastEntry('${r.key}', '${e.entryId}')"
+                                    title="In diesem Monat aktivieren/deaktivieren">
+                                    ${!e.disabled ? '✓' : ''}
+                                </button>
+                                <div class="item-main">
+                                    <div class="item-label">
+                                        ${escHtml(e.name)}
+                                        ${e.tag ? `<span class="badge badge-purple">${e.tag}</span>` : ''}
+                                    </div>
+                                </div>
+                                <div class="euro-wrap">
+                                    <input type="number" step="0.01" value="${e.amount}"
+                                        oninput="onForecastEntryAmount('${r.key}', '${e.entryId}', this.value)">
+                                </div>
                             </div>
-                        </div>
-                        ${item.hasOv ? `<button type="button" class="btn btn-subtle btn-sm" onclick="resetForecastOverride('${m.key}', '${item.id}')" title="Auf Standard zurücksetzen">↺</button>` : ''}
-                        <div class="euro-wrap" style="width:106px;">
-                            <input type="number" step="0.01" value="${item.amount}" oninput="onForecastOverrideAmount('${m.key}', '${item.id}', this.value)">
-                        </div>
-                    </div>
-                `).join('');
+                        `;
+                    }
 
-                const seRows = [...m.seIncomes, ...m.seExpenses].map(item => `
-                    <div class="row-item" style="padding:7px 0;">
-                        <div class="item-main">
-                            <div class="item-label" style="font-size:0.84rem;">
-                                ${escHtml(item.name)}
-                                <span class="badge badge-orange">Selbstständigkeit</span>
+                    return `
+                        <div class="row-item" style="padding:7px 0;">
+                            <div class="item-main">
+                                <div class="item-label">
+                                    ${escHtml(e.name)}
+                                    ${e.tag ? `<span class="badge ${e.isSpecial ? 'badge-orange' : 'badge-blue'}">${e.tag}</span>` : ''}
+                                </div>
                             </div>
+                            <strong style="font-size:0.86rem; color:${amtColor};">${sign}${formatEuro(e.amount)}</strong>
+                            ${e.isSpecial ? `<button type="button" class="btn btn-danger-soft btn-sm" onclick="removeForecastSpecial('${e.entryId}')">×</button>` : ''}
                         </div>
-                        <span style="font-weight:800; font-size:0.86rem; color:${item.type === 'income' ? 'var(--green)' : 'var(--red)'};">
-                            ${item.type === 'income' ? '+' : '−'}${fmtEuro(item.amount)}
-                        </span>
-                    </div>
-                `).join('');
+                    `;
+                }).join('');
 
                 return `
-                    <div id="mcard-${m.key}" class="month-card ${isExpanded ? 'expanded' : ''} ${m.isSeActive ? 'is-se' : ''} ${m.specials.length > 0 ? 'has-special' : ''}">
-                        <div class="month-summary" onclick="toggleMonthExpand('${m.key}')">
+                    <div id="fc-card-${r.key}" class="month-card ${r.isSeActive ? 'is-se' : ''} ${r.specials.length ? 'has-special' : ''} ${isExpanded ? 'expanded' : ''}">
+                        <div class="month-summary" onclick="toggleForecastExpand('${r.key}')">
                             <div class="month-left">
                                 <span class="month-chevron">▶</span>
                                 <div>
-                                    <div style="font-weight:800; font-size:0.94rem;">${m.fullLabel}</div>
-                                    <div style="font-size:0.74rem; color:var(--text-muted);">
-                                        Ein <span id="ms-inc-${m.key}" style="color:var(--green); font-weight:700;">${fmtEuroShort(m.incSum)}</span> · Aus <span id="ms-exp-${m.key}" style="color:var(--red); font-weight:700;">${fmtEuroShort(m.expSum)}</span>
+                                    <div style="font-weight:800; font-size:0.94rem;">
+                                        ${r.fullLabel}
+                                        ${r.isSeStart ? '<span class="badge badge-orange" style="margin-left:4px;">Start SE</span>' : ''}
+                                    </div>
+                                    <div style="font-size:0.72rem; color:var(--text-muted);">
+                                        Ein ${formatEuro(r.totalIncome)} · Aus ${formatEuro(r.totalExpense)}
                                     </div>
                                 </div>
                             </div>
-                            <div class="month-badges">${seBadge}${periodicBadges}${specialChips}</div>
+
+                            <div class="month-badges">${chipsHtml}</div>
+
                             <div class="month-numbers">
                                 <div class="m-stat">
-                                    <div class="m-stat-lbl">Monatssaldo</div>
-                                    <div id="ms-saldo-${m.key}" class="m-stat-val" style="color:${saldoColor};">${m.saldo >= 0 ? '+' : ''}${fmtEuro(m.saldo)}</div>
+                                    <div class="m-stat-lbl">Monats-Saldo</div>
+                                    <div id="fc-net-${r.key}" class="m-stat-val" style="color:${netColor};">${r.net >= 0 ? '+' : ''}${formatEuro(r.net)}</div>
                                 </div>
                                 <div class="m-stat">
                                     <div class="m-stat-lbl">Kontostand</div>
-                                    <div id="ms-end-${m.key}" class="m-stat-val" style="color:${endColor};">${fmtEuro(m.endBalance)}</div>
+                                    <div id="fc-bal-${r.key}" class="m-stat-val" style="color:${balColor};">${formatEuro(r.endBalance)}</div>
                                 </div>
-                                <button type="button" class="btn btn-subtle btn-sm" onclick="event.stopPropagation(); focusSpecialForMonth('${m.key}')">+ Sonderposten</button>
                             </div>
                         </div>
+
                         <div class="month-details">
-                            <div style="font-size:0.74rem; color:var(--text-muted); margin-bottom:8px; font-weight:700;">
-                                Posten im ${m.fullLabel} (Betrag nur für diesen Monat anpassbar oder per Haken deaktivierbar):
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                                <span style="font-size:0.76rem; font-weight:800; color:var(--text-secondary); text-transform:uppercase;">Posten in ${r.fullLabel}</span>
+                                ${r.hasOverrides ? `<button type="button" class="btn btn-subtle btn-sm" onclick="resetForecastMonthOverrides('${r.key}')">↺ Anpassungen zurücksetzen</button>` : ''}
                             </div>
-                            ${regRows}
-                            ${seRows}
+                            ${detailRowsHtml}
                         </div>
                     </div>
                 `;
             }).join('');
         }
 
-        function updateForecastNumbersOnly() {
-            const data = computeForecastData();
-            renderForecastChart(data);
-            data.forEach(m => {
-                const incEl = document.getElementById(`ms-inc-${m.key}`);
-                const expEl = document.getElementById(`ms-exp-${m.key}`);
-                const saldoEl = document.getElementById(`ms-saldo-${m.key}`);
-                const endEl = document.getElementById(`ms-end-${m.key}`);
-                if (incEl) incEl.textContent = fmtEuroShort(m.incSum);
-                if (expEl) expEl.textContent = fmtEuroShort(m.expSum);
-                if (saldoEl) { saldoEl.textContent = `${m.saldo >= 0 ? '+' : ''}${fmtEuro(m.saldo)}`; saldoEl.style.color = m.saldo >= 0 ? 'var(--green)' : 'var(--red)'; }
-                if (endEl) { endEl.textContent = fmtEuro(m.endBalance); endEl.style.color = m.endBalance >= 0 ? 'var(--text-main)' : 'var(--red)'; }
+        function toggleForecastExpand(monthKey) {
+            expandedMonths[monthKey] = !expandedMonths[monthKey];
+            const card = document.getElementById(`fc-card-${monthKey}`);
+            if (card) card.classList.toggle('expanded', expandedMonths[monthKey]);
+        }
+
+        function toggleForecastEntry(monthKey, entryId) {
+            if (!state.forecastOverrides[monthKey]) state.forecastOverrides[monthKey] = {};
+            const cur = state.forecastOverrides[monthKey][entryId] || {};
+            state.forecastOverrides[monthKey][entryId] = { ...cur, disabled: !cur.disabled };
+            saveState();
+            renderForecastTab();
+        }
+
+        function onForecastEntryAmount(monthKey, entryId, val) {
+            if (!state.forecastOverrides[monthKey]) state.forecastOverrides[monthKey] = {};
+            const cur = state.forecastOverrides[monthKey][entryId] || {};
+            state.forecastOverrides[monthKey][entryId] = { ...cur, amount: parseFloat(val) || 0 };
+            saveState();
+
+            // Nur Summen & Diagramm aktualisieren, damit das Eingabefeld den Fokus behält
+            const rows = buildForecastData();
+            renderForecastChart(rows);
+            rows.forEach(r => {
+                const netEl = document.getElementById(`fc-net-${r.key}`);
+                const balEl = document.getElementById(`fc-bal-${r.key}`);
+                if (netEl) {
+                    netEl.textContent = `${r.net >= 0 ? '+' : ''}${formatEuro(r.net)}`;
+                    netEl.style.color = r.net >= 0 ? 'var(--green)' : 'var(--red)';
+                }
+                if (balEl) {
+                    balEl.textContent = formatEuro(r.endBalance);
+                    balEl.style.color = r.endBalance >= 0 ? 'var(--text-main)' : 'var(--red)';
+                }
             });
         }
 
-        function toggleMonthExpand(key) {
-            expandedMonths[key] = !expandedMonths[key];
-            const card = document.getElementById(`mcard-${key}`);
-            if (card) card.classList.toggle('expanded', expandedMonths[key]);
-        }
-
-        function focusSpecialForMonth(monthKey) {
-            document.getElementById('sp-month').value = monthKey;
-            document.getElementById('special-planner-card').scrollIntoView({ behavior: 'smooth', block: 'center' });
-            setTimeout(() => document.getElementById('sp-name').focus(), 220);
+        function resetForecastMonthOverrides(monthKey) {
+            delete state.forecastOverrides[monthKey];
+            saveState();
+            renderForecastTab();
+            showToast('Monats-Anpassungen zurückgesetzt.');
         }
 
         function addForecastSpecial() {
             const monthKey = document.getElementById('sp-month').value;
             const name = document.getElementById('sp-name').value.trim();
             const type = document.getElementById('sp-type').value;
-            const amount = num(document.getElementById('sp-amount').value);
-            if (!name || amount <= 0) { showToast('Bitte Bezeichnung und Betrag > 0 eingeben.', 'error'); return; }
-            state.forecastSpecials.push({ id: 'fsp_' + Date.now(), monthKey, name, type, amount });
+            const amount = parseFloat(document.getElementById('sp-amount').value);
+
+            if (!monthKey || !name || isNaN(amount) || amount <= 0) {
+                showToast('Bitte Monat, Bezeichnung und Betrag ausfüllen.', 'error');
+                return;
+            }
+
+            state.forecastSpecials.push({
+                id: 'sp_' + Date.now(),
+                monthKey,
+                name,
+                type,
+                amount
+            });
+
             document.getElementById('sp-name').value = '';
             document.getElementById('sp-amount').value = '';
             saveState();
             renderForecastTab();
-            showToast(`Sonderposten „${name}“ eingeplant.`);
+            showToast('Sonderposten eingeplant!');
         }
 
-        function deleteForecastSpecial(id) {
+        function removeForecastSpecial(id) {
             state.forecastSpecials = state.forecastSpecials.filter(s => s.id !== id);
             saveState();
             renderForecastTab();
         }
 
-        function toggleForecastItem(monthKey, itemId, currentlyDisabled) {
-            if (!state.forecastOverrides[monthKey]) state.forecastOverrides[monthKey] = {};
-            if (!state.forecastOverrides[monthKey][itemId]) state.forecastOverrides[monthKey][itemId] = {};
-            state.forecastOverrides[monthKey][itemId].disabled = !currentlyDisabled;
-            saveState();
-            renderForecastTab();
-        }
-
-        function onForecastOverrideAmount(monthKey, itemId, val) {
-            if (!state.forecastOverrides[monthKey]) state.forecastOverrides[monthKey] = {};
-            if (!state.forecastOverrides[monthKey][itemId]) state.forecastOverrides[monthKey][itemId] = {};
-            state.forecastOverrides[monthKey][itemId].amount = val === '' ? null : num(val);
-            saveState();
-            updateForecastNumbersOnly();
-        }
-
-        function resetForecastOverride(monthKey, itemId) {
-            if (state.forecastOverrides[monthKey]) {
-                delete state.forecastOverrides[monthKey][itemId];
-                saveState();
-                renderForecastTab();
-            }
-        }
-
         /* =====================================================================
-           6. TAB 3: SELBSTSTÄNDIGKEIT (PLANER & BREAK-EVEN)
+           6. TAB 3: SELBSTSTÄNDIGKEITS-PLANER & BREAK-EVEN-RECHNER
            ===================================================================== */
         function renderSelfEmpTab() {
-            syncSelfEmpSelects();
+            populateMonthSelects();
             const se = state.selfEmp;
 
+            document.getElementById('se-enable-toggle').checked = !!se.enabled;
             document.getElementById('se-gross-num').value = se.grossRevenue;
-            document.getElementById('se-gross-slider').value = Math.min(8000, num(se.grossRevenue));
+            document.getElementById('se-gross-slider').value = Math.min(8000, se.grossRevenue);
             document.getElementById('se-tax-num').value = se.taxPercent;
-            document.getElementById('se-tax-slider').value = Math.min(60, num(se.taxPercent));
+            document.getElementById('se-tax-slider').value = se.taxPercent;
 
             document.getElementById('se-gz-toggle').checked = !!se.gzEnabled;
+            document.getElementById('se-gz-fields').style.display = se.gzEnabled ? 'grid' : 'none';
             document.getElementById('se-gz-amount').value = se.gzAmount;
             document.getElementById('se-gz-months').value = se.gzMonths;
-            document.getElementById('se-gz-fields').style.display = se.gzEnabled ? 'grid' : 'none';
 
             document.getElementById('se-drop-income').checked = !!se.dropRegularIncome;
             document.getElementById('se-drop-rent').checked = !!se.dropRent;
 
-            renderSelfEmpCostsList();
-            updateSelfEmpKPIs();
-        }
-
-        function renderSelfEmpCostsList() {
-            const box = document.getElementById('se-costs-list');
-            const list = state.selfEmp.extraCosts || [];
-            box.innerHTML = list.length === 0
-                ? '<p style="font-size:0.84rem; color:var(--text-muted);">Keine zusätzlichen Selbstständigen-Kosten angelegt.</p>'
-                : list.map(c => `
-                    <div class="row-item">
-                        <div class="item-main">
-                            <input type="text" value="${escHtml(c.name)}" placeholder="Kostenpunkt" oninput="onSelfEmpCostEdit('${c.id}', 'name', this.value)">
-                        </div>
-                        <div class="euro-wrap">
-                            <input type="number" step="5" value="${c.amount}" oninput="onSelfEmpCostEdit('${c.id}', 'amount', this.value)">
-                        </div>
-                        <button type="button" class="btn btn-danger-soft btn-sm" onclick="deleteSelfEmpCost('${c.id}')">×</button>
+            const costsEl = document.getElementById('se-costs-list');
+            costsEl.innerHTML = (se.extraCosts || []).map(c => `
+                <div class="row-item">
+                    <div class="item-main">
+                        <input type="text" value="${escHtml(c.name)}" oninput="onSelfEmpCostEdit('${c.id}', 'name', this.value)">
                     </div>
-                `).join('');
+                    <div class="euro-wrap">
+                        <input type="number" step="5" value="${c.amount}" oninput="onSelfEmpCostEdit('${c.id}', 'amount', this.value)">
+                    </div>
+                    <button type="button" class="btn btn-danger-soft btn-sm" onclick="deleteSelfEmpCost('${c.id}')" title="Entfernen">×</button>
+                </div>
+            `).join('');
+
+            recalcSelfEmpKPIs();
         }
 
-        function updateSelfEmpKPIs() {
+        function recalcSelfEmpKPIs() {
             const se = state.selfEmp;
-            const gross = num(se.grossRevenue);
-            const taxPct = Math.min(60, Math.max(0, num(se.taxPercent)));
-            const taxAmount = gross * (taxPct / 100);
-            const netHonorar = gross - taxAmount;
-            const gzActive = !!se.gzEnabled;
-            const gzAmount = gzActive ? num(se.gzAmount) : 0;
+            const gross = Number(se.grossRevenue) || 0;
+            const taxPct = Math.min(95, Math.max(0, Number(se.taxPercent) || 0));
+            const taxEuro = gross * (taxPct / 100);
+            const netHonorar = gross - taxEuro;
 
-            // Verbleibendes reguläres Einkommen (annualisiert / 12)
-            let regIncMonthly = 0;
+            document.getElementById('se-tax-euro').textContent = formatEuro(taxEuro);
+            document.getElementById('se-net-euro').textContent = formatEuro(netHonorar);
+
+            // Durchschnittliche monatliche Fixkosten berechnen
+            let regularMonthlyExpenses = 0;
+            state.items.filter(i => i.type === 'expense').forEach(item => {
+                if (item.isRent && se.dropRent) return;
+                const count = Array.isArray(item.months) ? item.months.length : 12;
+                regularMonthlyExpenses += ((Number(item.amount) || 0) * count) / 12;
+            });
+
+            const foodMonthly = Number(state.settings.foodMonthly) || 0;
+            const extraSeCosts = (se.extraCosts || []).reduce((s, c) => s + (Number(c.amount) || 0), 0);
+            const totalMonthlyCosts = regularMonthlyExpenses + foodMonthly + extraSeCosts;
+
+            // Weiterlaufendes Angestellten-Einkommen (falls nicht deaktiviert)
+            let regularMonthlyIncome = 0;
             if (!se.dropRegularIncome) {
-                state.items.filter(i => i.type === 'income').forEach(i => {
-                    regIncMonthly += (num(i.amount) * (Array.isArray(i.months) ? i.months.length : 12)) / 12;
+                state.items.filter(i => i.type === 'income').forEach(item => {
+                    const count = Array.isArray(item.months) ? item.months.length : 12;
+                    regularMonthlyIncome += ((Number(item.amount) || 0) * count) / 12;
                 });
             }
 
-            // Monatliche Gesamtkosten (alle Fixkosten + anteilige Quartals-/Jahreskosten + Lebensmittel + SE-Zusatzkosten)
-            let baseExpensesMonthly = 0;
-            state.items.filter(i => i.type === 'expense').forEach(exp => {
-                const isRent = !!exp.isRent || exp.name.toLowerCase().includes('miete');
-                if (se.dropRent && isRent) return;
-                baseExpensesMonthly += (num(exp.amount) * (Array.isArray(exp.months) ? exp.months.length : 12)) / 12;
-            });
-            const foodMonthly = num(state.settings.foodMonthly);
-            const extraCostsSum = (se.extraCosts || []).reduce((s, c) => s + num(c.amount), 0);
-            const totalMonthlyCosts = baseExpensesMonthly + foodMonthly + extraCostsSum;
+            const gzActiveAmt = se.gzEnabled ? (Number(se.gzAmount) || 0) : 0;
+            const totalNetAvailable = netHonorar + gzActiveAmt + regularMonthlyIncome;
+            const monthlySaldo = totalNetAvailable - totalMonthlyCosts;
 
-            const availNet = netHonorar + gzAmount + regIncMonthly;
-            const saldo = availNet - totalMonthlyCosts;
-
-            // Break-Even Brutto-Umsatz
-            const netFactor = Math.max(0.01, 1 - taxPct / 100);
-            const neededNetNoGz = Math.max(0, totalMonthlyCosts - regIncMonthly);
-            const beNoGz = neededNetNoGz / netFactor;
-            const neededNetWithGz = Math.max(0, totalMonthlyCosts - regIncMonthly - num(se.gzAmount));
-            const beWithGz = neededNetWithGz / netFactor;
-
-            // DOM aktualisieren (ohne Fokusverlust)
-            document.getElementById('se-tax-euro').textContent = fmtEuro(taxAmount);
-            document.getElementById('se-net-euro').textContent = fmtEuro(netHonorar);
-            document.getElementById('se-extra-costs-sum').textContent = fmtEuro(extraCostsSum);
-
-            document.getElementById('se-kpi-net').textContent = fmtEuro(availNet);
+            document.getElementById('se-kpi-net').textContent = formatEuro(totalNetAvailable);
             document.getElementById('se-kpi-net-foot').textContent =
-                `Honorar netto ${fmtEuroShort(netHonorar)}${gzActive ? ' + Zuschuss ' + fmtEuroShort(gzAmount) : ''}${regIncMonthly > 0 ? ' + Angestellt ' + fmtEuroShort(regIncMonthly) : ''}`;
+                `Honorar netto ${formatEuro(netHonorar)}` + (gzActiveAmt > 0 ? ` + Zuschuss ${formatEuro(gzActiveAmt)}` : '');
 
-            document.getElementById('se-kpi-costs').textContent = `-${fmtEuro(totalMonthlyCosts)}`;
+            document.getElementById('se-kpi-costs').textContent = `-${formatEuro(totalMonthlyCosts)}`;
             document.getElementById('se-kpi-costs-foot').textContent =
-                `Privat/Fix ${fmtEuroShort(baseExpensesMonthly)} · Essen ${fmtEuroShort(foodMonthly)} · SE-Kosten ${fmtEuroShort(extraCostsSum)}`;
+                `Fix ${formatEuro(regularMonthlyExpenses)} + Essen ${formatEuro(foodMonthly)} + SE ${formatEuro(extraSeCosts)}`;
+            document.getElementById('se-extra-costs-sum').textContent = formatEuro(extraSeCosts);
 
             const saldoCard = document.getElementById('se-kpi-saldo-card');
-            saldoCard.classList.remove('hero-pos', 'hero-neg');
-            saldoCard.classList.add(saldo >= 0 ? 'hero-pos' : 'hero-neg');
-            document.getElementById('se-kpi-saldo').textContent = `${saldo >= 0 ? '+' : ''}${fmtEuro(saldo)}`;
-            document.getElementById('se-kpi-saldo-foot').textContent = saldo >= 0 ? 'Monatlicher Überschuss' : 'Monatliches Defizit';
+            saldoCard.className = 'kpi-card ' + (monthlySaldo >= 0 ? 'hero-pos' : 'hero-neg');
+            document.getElementById('se-kpi-saldo').textContent = `${monthlySaldo >= 0 ? '+' : ''}${formatEuro(monthlySaldo)}`;
 
-            document.getElementById('se-be-no-gz').textContent = fmtEuro(beNoGz);
+            // Break-Even-Berechnung
+            const factor = Math.max(0.05, 1 - taxPct / 100);
+            const neededNoGz = Math.max(0, (totalMonthlyCosts - regularMonthlyIncome) / factor);
+            document.getElementById('se-be-no-gz').textContent = formatEuro(neededNoGz);
+
             const gzBox = document.getElementById('se-be-gz-box');
-            gzBox.style.display = gzActive ? 'block' : 'none';
-            if (gzActive) {
-                document.getElementById('se-be-gz-months').textContent = num(se.gzMonths);
-                document.getElementById('se-be-with-gz').textContent = fmtEuro(beWithGz);
+            if (se.gzEnabled) {
+                gzBox.style.display = 'block';
+                document.getElementById('se-be-gz-months').textContent = se.gzMonths;
+                const neededWithGz = Math.max(0, (totalMonthlyCosts - regularMonthlyIncome - gzActiveAmt) / factor);
+                document.getElementById('se-be-with-gz').textContent = formatEuro(neededWithGz);
+            } else {
+                gzBox.style.display = 'none';
             }
         }
 
-        function onSelfEmpToggle(checked) {
-            state.selfEmp.enabled = checked;
+        function onSelfEmpToggle(enabled) {
+            state.selfEmp.enabled = !!enabled;
             saveState();
-            syncSelfEmpSelects();
             if (activeTab === 'forecast') renderForecastTab();
+            if (activeTab === 'selfemp') renderSelfEmpTab();
         }
 
-        function onSelfEmpStartChange(val) {
-            state.selfEmp.startMonthKey = val;
+        function onSelfEmpStartChange(monthKey) {
+            state.selfEmp.startMonthKey = monthKey;
             saveState();
-            syncSelfEmpSelects();
             if (activeTab === 'forecast') renderForecastTab();
+            if (activeTab === 'selfemp') renderSelfEmpTab();
         }
 
         function onSelfEmpGrossInput(val, source) {
-            const v = Math.max(0, num(val));
-            state.selfEmp.grossRevenue = v;
-            if (source === 'slider') document.getElementById('se-gross-num').value = v;
-            else document.getElementById('se-gross-slider').value = Math.min(8000, v);
+            const num = Math.max(0, parseFloat(val) || 0);
+            state.selfEmp.grossRevenue = num;
+            if (source === 'slider') {
+                document.getElementById('se-gross-num').value = num;
+            } else {
+                document.getElementById('se-gross-slider').value = Math.min(8000, num);
+            }
             saveState();
-            updateSelfEmpKPIs();
+            recalcSelfEmpKPIs();
         }
 
         function onSelfEmpTaxInput(val, source) {
-            const v = Math.min(60, Math.max(0, num(val)));
-            state.selfEmp.taxPercent = v;
-            if (source === 'slider') document.getElementById('se-tax-num').value = v;
-            else document.getElementById('se-tax-slider').value = v;
+            const num = Math.min(60, Math.max(0, parseFloat(val) || 0));
+            state.selfEmp.taxPercent = num;
+            if (source === 'slider') {
+                document.getElementById('se-tax-num').value = num;
+            } else {
+                document.getElementById('se-tax-slider').value = num;
+            }
             saveState();
-            updateSelfEmpKPIs();
+            recalcSelfEmpKPIs();
         }
 
-        function onSelfEmpField(key, val, toggleGzBox) {
-            state.selfEmp[key] = typeof val === 'boolean' ? val : num(val);
-            if (toggleGzBox) document.getElementById('se-gz-fields').style.display = state.selfEmp.gzEnabled ? 'grid' : 'none';
+        function onSelfEmpField(key, val, rerender) {
+            state.selfEmp[key] = typeof val === 'boolean' ? val : (parseFloat(val) || 0);
             saveState();
-            updateSelfEmpKPIs();
+            if (rerender) renderSelfEmpTab();
+            else recalcSelfEmpKPIs();
+        }
+
+        function addSelfEmpCost() {
+            state.selfEmp.extraCosts.push({
+                id: 'sec_' + Date.now(),
+                name: 'Neuer SE-Kostenpunkt',
+                amount: 50
+            });
+            saveState();
+            renderSelfEmpTab();
         }
 
         function onSelfEmpCostEdit(id, field, val) {
             const c = state.selfEmp.extraCosts.find(x => x.id === id);
             if (!c) return;
-            c[field] = field === 'amount' ? num(val) : val;
+            c[field] = field === 'amount' ? (parseFloat(val) || 0) : val;
             saveState();
-            updateSelfEmpKPIs();
-        }
-
-        function addSelfEmpCost() {
-            state.selfEmp.extraCosts.push({ id: 'sec_' + Date.now(), name: 'Neuer Kostenpunkt', amount: 0 });
-            saveState();
-            renderSelfEmpCostsList();
-            updateSelfEmpKPIs();
+            recalcSelfEmpKPIs();
         }
 
         function deleteSelfEmpCost(id) {
             state.selfEmp.extraCosts = state.selfEmp.extraCosts.filter(x => x.id !== id);
             saveState();
-            renderSelfEmpCostsList();
-            updateSelfEmpKPIs();
+            renderSelfEmpTab();
         }
 
         /* =====================================================================
-           7. TAB 4: POSTEN, RÜCKLAGEN & BACKUP
+           7. TAB 4: POSTEN, RÜCKLAGEN & BACKUP VERWALTEN
            ===================================================================== */
         function renderManageTab() {
             initGitHubSyncFields();
 
-            document.getElementById('manage-items-list').innerHTML = state.items.map(item => {
-                const pills = MONTHS_SHORT.map((mName, idx) => {
+            const listEl = document.getElementById('manage-items-list');
+            listEl.innerHTML = state.items.map(item => {
+                const pillsHtml = MONTHS_SHORT.map((mShort, idx) => {
                     const mNum = idx + 1;
                     const active = Array.isArray(item.months) && item.months.includes(mNum);
-                    return `<button type="button" id="mpill-${item.id}-${mNum}" class="month-pill ${active ? 'active' : ''}" onclick="toggleItemMonth('${item.id}', ${mNum})">${mName}</button>`;
+                    return `<button type="button" class="month-pill ${active ? 'active' : ''}" onclick="toggleItemMonth('${item.id}', ${mNum})">${mShort}</button>`;
                 }).join('');
-                const rentBadge = item.isRent ? '<span class="badge badge-orange">Miete (SE-Schalter)</span>' : '';
 
                 return `
                     <div class="manage-card-row">
                         <div class="manage-top">
-                            <div style="display:flex; align-items:center; gap:6px;">
-                                <input type="text" value="${escHtml(item.name)}" placeholder="Bezeichnung" oninput="onItemEdit('${item.id}', 'name', this.value)">
-                                ${rentBadge}
-                            </div>
+                            <input type="text" value="${escHtml(item.name)}" oninput="onItemEdit('${item.id}', 'name', this.value)">
                             <select onchange="onItemEdit('${item.id}', 'type', this.value)">
                                 <option value="expense" ${item.type === 'expense' ? 'selected' : ''}>Ausgabe (−)</option>
                                 <option value="income" ${item.type === 'income' ? 'selected' : ''}>Einnahme (+)</option>
@@ -2095,65 +2275,74 @@
                             <div class="euro-wrap" style="width:100%;">
                                 <input type="number" step="0.01" value="${item.amount}" oninput="onItemEdit('${item.id}', 'amount', this.value)">
                             </div>
-                            <button type="button" class="btn btn-danger-soft btn-sm" onclick="deleteItem('${item.id}')">Löschen</button>
+                            <button type="button" class="btn btn-danger-soft btn-sm" onclick="deletePosten('${item.id}')">Löschen</button>
                         </div>
                         <div class="month-pills">
-                            <span style="font-size:0.72rem; color:var(--text-muted); font-weight:700; margin-right:4px;">Fällig:</span>
-                            ${pills}
-                            <button type="button" class="quick-pill" onclick="setItemMonthsPreset('${item.id}', 'all')">Alle</button>
-                            <button type="button" class="quick-pill" onclick="setItemMonthsPreset('${item.id}', 'quarter')">Quartal</button>
+                            ${pillsHtml}
+                            <button type="button" class="quick-pill" onclick="setItemAllMonths('${item.id}')">Alle 12</button>
                         </div>
                     </div>
                 `;
             }).join('');
 
-            const resBox = document.getElementById('manage-reserves-list');
-            resBox.innerHTML = state.reserves.length === 0
-                ? '<p style="font-size:0.84rem; color:var(--text-muted);">Keine Rücklagen angelegt.</p>'
-                : state.reserves.map(res => `
-                    <div class="row-item">
-                        <div class="item-main">
-                            <input type="text" value="${escHtml(res.name)}" placeholder="Konto / Depot" oninput="onReserveEdit('${res.id}', 'name', this.value)">
-                        </div>
-                        <div class="euro-wrap">
-                            <input type="number" step="0.01" value="${res.balance}" oninput="onReserveEdit('${res.id}', 'balance', this.value)">
-                        </div>
-                        <button type="button" class="btn btn-danger-soft btn-sm" onclick="deleteReserve('${res.id}')">Löschen</button>
-                    </div>
-                `).join('');
-
-            updateReservesSumBadge();
+            renderReservesList();
         }
 
-        function updateReservesSumBadge() {
-            const sum = state.reserves.reduce((s, r) => s + num(r.balance), 0);
-            document.getElementById('reserves-total-badge').textContent = `Gesamt: ${fmtEuro(sum)}`;
+        function renderReservesList() {
+            const resEl = document.getElementById('manage-reserves-list');
+            const total = state.reserves.reduce((s, r) => s + (Number(r.balance) || 0), 0);
+            document.getElementById('reserves-total-badge').textContent = `Gesamt: ${formatEuro(total)}`;
+
+            resEl.innerHTML = state.reserves.map(r => `
+                <div class="row-item">
+                    <div class="item-main">
+                        <input type="text" value="${escHtml(r.name)}" oninput="onReserveEdit('${r.id}', 'name', this.value)">
+                    </div>
+                    <div class="euro-wrap">
+                        <input type="number" step="0.01" value="${r.balance}" oninput="onReserveEdit('${r.id}', 'balance', this.value)">
+                    </div>
+                    <button type="button" class="btn btn-danger-soft btn-sm" onclick="deleteReserve('${r.id}')">×</button>
+                </div>
+            `).join('');
         }
 
         function addNewPosten() {
             const type = document.getElementById('new-item-type').value;
             const name = document.getElementById('new-item-name').value.trim();
             const cycle = document.getElementById('new-item-cycle').value;
-            const amount = num(document.getElementById('new-item-amount').value);
-            if (!name || amount < 0) { showToast('Bitte Bezeichnung und gültigen Betrag eingeben.', 'error'); return; }
+            const amount = parseFloat(document.getElementById('new-item-amount').value);
 
-            let months = [...ALL_MONTHS];
-            if (cycle === 'q1') months = [1, 4, 7, 10];
-            if (cycle === 'q2') months = [2, 5, 8, 11];
-            if (cycle === 'y1') months = [5];
+            if (!name || isNaN(amount) || amount < 0) {
+                showToast('Bitte Bezeichnung und Betrag eingeben.', 'error');
+                return;
+            }
 
-            state.items.push({ id: 'item_' + Date.now(), name, type, amount, months, paid: false, monthOverride: null });
+            const months = cycle === 'q1' ? [1, 4, 7, 10]
+                : cycle === 'q2' ? [2, 5, 8, 11]
+                : cycle === 'y1' ? [5]
+                : [...ALL_MONTHS];
+
+            state.items.push({
+                id: 'item_' + Date.now(),
+                name,
+                type,
+                amount,
+                months,
+                paid: false,
+                monthOverride: null
+            });
+
             document.getElementById('new-item-name').value = '';
             document.getElementById('new-item-amount').value = '';
             saveState();
             renderManageTab();
-            showToast(`Posten „${name}“ hinzugefügt.`);
+            showToast('Posten hinzugefügt.');
         }
 
         function onItemEdit(id, field, val) {
             const item = state.items.find(i => i.id === id);
             if (!item) return;
-            item[field] = field === 'amount' ? num(val) : val;
+            item[field] = field === 'amount' ? (parseFloat(val) || 0) : val;
             saveState();
         }
 
@@ -2161,73 +2350,96 @@
             const item = state.items.find(i => i.id === id);
             if (!item) return;
             if (!Array.isArray(item.months)) item.months = [];
-            const idx = item.months.indexOf(mNum);
-            if (idx >= 0) item.months.splice(idx, 1);
-            else item.months.push(mNum);
-            item.months.sort((a, b) => a - b);
+            if (item.months.includes(mNum)) {
+                item.months = item.months.filter(m => m !== mNum);
+            } else {
+                item.months = [...item.months, mNum].sort((a, b) => a - b);
+            }
             saveState();
-            const pill = document.getElementById(`mpill-${id}-${mNum}`);
-            if (pill) pill.classList.toggle('active', item.months.includes(mNum));
+            renderManageTab();
         }
 
-        function setItemMonthsPreset(id, preset) {
+        function setItemAllMonths(id) {
             const item = state.items.find(i => i.id === id);
             if (!item) return;
-            item.months = preset === 'all' ? [...ALL_MONTHS] : [1, 4, 7, 10];
+            item.months = [...ALL_MONTHS];
             saveState();
-            for (let m = 1; m <= 12; m++) {
-                const pill = document.getElementById(`mpill-${id}-${m}`);
-                if (pill) pill.classList.toggle('active', item.months.includes(m));
-            }
+            renderManageTab();
         }
 
-        function deleteItem(id) { state.items = state.items.filter(i => i.id !== id); saveState(); renderManageTab(); }
-        function onReserveEdit(id, field, val) { const r = state.reserves.find(x => x.id === id); if (r) { r[field] = field === 'balance' ? num(val) : val; saveState(); updateReservesSumBadge(); } }
-        function addReserve() { state.reserves.push({ id: 'res_' + Date.now(), name: 'Neue Rücklage', balance: 0 }); saveState(); renderManageTab(); }
-        function deleteReserve(id) { state.reserves = state.reserves.filter(x => x.id !== id); saveState(); renderManageTab(); }
+        function deletePosten(id) {
+            openConfirm('Posten löschen?', 'Möchtest du diesen Posten wirklich dauerhaft entfernen?', () => {
+                state.items = state.items.filter(i => i.id !== id);
+                saveState();
+                renderManageTab();
+                showToast('Posten entfernt.');
+            });
+        }
+
+        function addReserve() {
+            state.reserves.push({
+                id: 'res_' + Date.now(),
+                name: 'Neue Rücklage',
+                balance: 0
+            });
+            saveState();
+            renderReservesList();
+        }
+
+        function onReserveEdit(id, field, val) {
+            const r = state.reserves.find(x => x.id === id);
+            if (!r) return;
+            r[field] = field === 'balance' ? (parseFloat(val) || 0) : val;
+            saveState();
+            const total = state.reserves.reduce((s, x) => s + (Number(x.balance) || 0), 0);
+            document.getElementById('reserves-total-badge').textContent = `Gesamt: ${formatEuro(total)}`;
+        }
+
+        function deleteReserve(id) {
+            state.reserves = state.reserves.filter(r => r.id !== id);
+            saveState();
+            renderReservesList();
+        }
 
         /* =====================================================================
-           8. JSON EXPORT / IMPORT & RESET
+           8a. JSON-BACKUP (EXPORT / IMPORT / RESET)
            ===================================================================== */
         function exportBackup() {
-            try {
-                const now = new Date();
-                const fileName = `FinanzFux-${String(now.getDate()).padStart(2, '0')}-${String(now.getMonth() + 1).padStart(2, '0')}-${now.getFullYear()}.json`;
-                const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url; a.download = fileName;
-                document.body.appendChild(a); a.click(); document.body.removeChild(a);
-                setTimeout(() => URL.revokeObjectURL(url), 150);
-                showToast(`Backup gespeichert: ${fileName}`);
-            } catch (err) {
-                showToast('Export fehlgeschlagen.', 'error');
-            }
+            const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const d = new Date();
+            const stamp = `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`;
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `FinanzFux-${stamp}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('JSON-Backup gespeichert!');
         }
 
         function importBackup(event) {
-            const file = event.target.files[0];
+            const file = event.target.files && event.target.files[0];
             if (!file) return;
             const reader = new FileReader();
-            reader.onload = (e) => {
+            reader.onload = function(e) {
                 try {
                     const parsed = JSON.parse(e.target.result);
-                    if (!parsed.liquidAccounts || !parsed.items) throw new Error('Ungültiges Format');
+                    if (!parsed || !parsed.liquidAccounts || !parsed.items) {
+                        throw new Error('Ungültige Datei');
+                    }
                     const def = getDefaultState();
                     state = {
                         ...def,
                         ...parsed,
+                        updatedAt: Date.now(),
                         settings: { ...def.settings, ...(parsed.settings || {}) },
-                        selfEmp: { ...def.selfEmp, ...(parsed.selfEmp || {}), extraCosts: Array.isArray(parsed.selfEmp?.extraCosts) ? parsed.selfEmp.extraCosts : def.selfEmp.extraCosts },
-                        currentOneTime: Array.isArray(parsed.currentOneTime) ? parsed.currentOneTime : [],
-                        forecastSpecials: Array.isArray(parsed.forecastSpecials) ? parsed.forecastSpecials : [],
-                        forecastOverrides: parsed.forecastOverrides || {}
+                        selfEmp: { ...def.selfEmp, ...(parsed.selfEmp || {}) }
                     };
                     saveState();
                     switchTab(activeTab);
-                    showToast('Backup erfolgreich eingespielt!');
+                    showToast('Backup erfolgreich geladen!');
                 } catch (err) {
-                    showToast('Ungültige FinanzFux-Backup-Datei.', 'error');
+                    showToast('Fehler beim Laden der JSON-Datei.', 'error');
                 }
             };
             reader.readAsText(file);
@@ -2237,33 +2449,68 @@
         function confirmResetDefaults() {
             openConfirm(
                 'Auf Startwerte zurücksetzen?',
-                'Alle Änderungen, Sonderposten und Selbstständigkeits-Einstellungen werden auf die Startwerte aus Kontokalk.ods zurückgesetzt.',
+                'Alle aktuellen Einträge werden durch deine ursprünglichen Startwerte ersetzt.',
                 () => {
                     state = getDefaultState();
-                    expandedMonths = {};
                     saveState();
-                    switchTab(activeTab);
+                    switchTab('current');
                     showToast('Startwerte wiederhergestellt.');
                 }
             );
         }
 
         /* =====================================================================
-           8b. CLOUD-SYNC ÜBER PRIVATEN GITHUB GIST
+           8b. CLOUD-SYNC ÜBER PRIVATEN GITHUB GIST (INKL. AUTO-SYNC)
            ===================================================================== */
         const GH_TOKEN_KEY = 'finanzfux_gh_token';
         const GH_GIST_ID_KEY = 'finanzfux_gh_gist_id';
         const GH_LAST_SYNC_KEY = 'finanzfux_gh_last_sync';
+        const GH_AUTO_PULL_KEY = 'finanzfux_gh_auto_pull';
+        const GH_AUTO_PUSH_KEY = 'finanzfux_gh_auto_push';
         const GH_SYNC_FILENAME = 'finanzfux-sync.json';
+
+        let autoPushTimer = null;
+        let cloudSyncInProgress = false;
+
+        function getGhAutoFlag(key) {
+            try {
+                const v = localStorage.getItem(key);
+                return v === null ? true : v === '1';
+            } catch (e) {
+                return true;
+            }
+        }
+
+        function updateHeaderCloudPill(text, tone = 'neutral') {
+            const pill = document.getElementById('header-cloud-pill');
+            if (!pill) return;
+            pill.textContent = text;
+            pill.className = 'cloud-pill' + (tone !== 'neutral' ? ' ' + tone : '');
+        }
+
+        function jumpToCloudSync() {
+            switchTab('manage');
+            setTimeout(() => {
+                const card = document.getElementById('cloud-sync-card');
+                if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }, 60);
+        }
 
         function initGitHubSyncFields() {
             try {
                 const tokenEl = document.getElementById('gh-token-input');
                 const gistEl = document.getElementById('gh-gist-id-input');
-                if (tokenEl) tokenEl.value = localStorage.getItem(GH_TOKEN_KEY) || '';
-                if (gistEl) gistEl.value = localStorage.getItem(GH_GIST_ID_KEY) || '';
+                const pullCb = document.getElementById('gh-auto-pull-toggle');
+                const pushCb = document.getElementById('gh-auto-push-toggle');
+                const savedToken = localStorage.getItem(GH_TOKEN_KEY) || '';
+                const savedId = localStorage.getItem(GH_GIST_ID_KEY) || '';
+
+                if (tokenEl) tokenEl.value = savedToken;
+                if (gistEl) gistEl.value = savedId;
+                if (pullCb) pullCb.checked = getGhAutoFlag(GH_AUTO_PULL_KEY);
+                if (pushCb) pushCb.checked = getGhAutoFlag(GH_AUTO_PUSH_KEY);
+
                 const lastSync = localStorage.getItem(GH_LAST_SYNC_KEY);
-                const savedId = localStorage.getItem(GH_GIST_ID_KEY);
                 if (lastSync) {
                     setGhSyncStatus(`Letzter Sync: ${lastSync}${savedId ? ' · Gist-ID: ' + savedId : ''}`, 'neutral');
                 } else if (savedId) {
@@ -2272,11 +2519,45 @@
             } catch (e) {}
         }
 
+        function onGhAutoSettingChange(which, enabled) {
+            try {
+                if (which === 'autoPull') localStorage.setItem(GH_AUTO_PULL_KEY, enabled ? '1' : '0');
+                if (which === 'autoPush') {
+                    localStorage.setItem(GH_AUTO_PUSH_KEY, enabled ? '1' : '0');
+                    if (!enabled && autoPushTimer) {
+                        clearTimeout(autoPushTimer);
+                        autoPushTimer = null;
+                    }
+                }
+            } catch (e) {}
+        }
+
         function onGhCredInput(field, val) {
             try {
-                if (field === 'token') localStorage.setItem(GH_TOKEN_KEY, val.trim());
+                if (field === 'token') {
+                    const trimmed = val.trim();
+                    localStorage.setItem(GH_TOKEN_KEY, trimmed);
+                    if (trimmed) {
+                        updateHeaderCloudPill('☁️ Bereit', 'neutral');
+                    } else {
+                        updateHeaderCloudPill('☁️ Lokal', 'neutral');
+                    }
+                }
                 if (field === 'gistId') localStorage.setItem(GH_GIST_ID_KEY, val.trim());
             } catch (e) {}
+        }
+
+        function scheduleAutoCloudPush() {
+            let token = '';
+            try { token = (localStorage.getItem(GH_TOKEN_KEY) || '').trim(); } catch (e) {}
+            if (!token || !getGhAutoFlag(GH_AUTO_PUSH_KEY)) return;
+
+            if (autoPushTimer) clearTimeout(autoPushTimer);
+            updateHeaderCloudPill('☁️ Ungespeichert…', 'pending');
+            autoPushTimer = setTimeout(() => {
+                autoPushTimer = null;
+                pushToGitHubGist({ silent: true });
+            }, 3000);
         }
 
         function toggleGhTokenVisibility() {
@@ -2335,17 +2616,32 @@
             if (gistEl) gistEl.value = gistId;
         }
 
-        async function pushToGitHubGist() {
+        async function pushToGitHubGist(options = {}) {
+            const silent = !!options.silent;
+            if (cloudSyncInProgress) {
+                if (silent) scheduleAutoCloudPush();
+                return;
+            }
+
             const token = (document.getElementById('gh-token-input')?.value || localStorage.getItem(GH_TOKEN_KEY) || '').trim();
             let gistId = (document.getElementById('gh-gist-id-input')?.value || localStorage.getItem(GH_GIST_ID_KEY) || '').trim();
 
             if (!token) {
-                setGhSyncStatus('Bitte zuerst deinen GitHub Personal Access Token eingeben.', 'error');
-                showToast('Bitte GitHub Token eingeben.', 'error');
+                if (!silent) {
+                    setGhSyncStatus('Bitte zuerst deinen GitHub Personal Access Token eingeben.', 'error');
+                    showToast('Bitte GitHub Token eingeben.', 'error');
+                }
                 return;
             }
 
+            if (autoPushTimer) {
+                clearTimeout(autoPushTimer);
+                autoPushTimer = null;
+            }
+
+            cloudSyncInProgress = true;
             setGhButtonsBusy(true);
+            updateHeaderCloudPill('☁️ Speichert…', 'busy');
             setGhSyncStatus('Synchronisiere mit GitHub Gist...', 'neutral');
 
             try {
@@ -2354,6 +2650,8 @@
                     gistId = await findExistingFinanzFuxGist(token) || '';
                     if (gistId) saveDetectedGistId(gistId);
                 }
+
+                if (!state.updatedAt) state.updatedAt = Date.now();
 
                 const payload = {
                     description: 'FinanzFux Cloud-Sync',
@@ -2390,32 +2688,49 @@
                 const stamp = new Date().toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
                 try { localStorage.setItem(GH_LAST_SYNC_KEY, `${stamp} (Gespeichert)`); } catch (e) {}
                 setGhSyncStatus(`Erfolgreich gespeichert (${stamp}) · Gist-ID: ${gistId}`, 'success');
-                showToast('Daten in privatem GitHub Gist gespeichert!');
+                updateHeaderCloudPill('☁️ Synchronisiert', 'synced');
+                if (!silent) showToast('Daten in privatem GitHub Gist gespeichert!');
             } catch (err) {
                 setGhSyncStatus(err.message || 'Fehler beim Speichern in der Cloud.', 'error');
-                showToast(err.message || 'Cloud-Sync fehlgeschlagen.', 'error');
+                updateHeaderCloudPill('☁️ Sync-Fehler', 'error');
+                if (!silent) showToast(err.message || 'Cloud-Sync fehlgeschlagen.', 'error');
             } finally {
+                cloudSyncInProgress = false;
                 setGhButtonsBusy(false);
             }
         }
 
-        async function pullFromGitHubGist() {
+        async function pullFromGitHubGist(options = {}) {
+            const silent = !!options.silent;
+            const force = options.force !== false;
+            if (cloudSyncInProgress) return;
+
             const token = (document.getElementById('gh-token-input')?.value || localStorage.getItem(GH_TOKEN_KEY) || '').trim();
             let gistId = (document.getElementById('gh-gist-id-input')?.value || localStorage.getItem(GH_GIST_ID_KEY) || '').trim();
 
             if (!token) {
-                setGhSyncStatus('Bitte zuerst deinen GitHub Personal Access Token eingeben.', 'error');
-                showToast('Bitte GitHub Token eingeben.', 'error');
+                if (!silent) {
+                    setGhSyncStatus('Bitte zuerst deinen GitHub Personal Access Token eingeben.', 'error');
+                    showToast('Bitte GitHub Token eingeben.', 'error');
+                }
                 return;
             }
 
+            cloudSyncInProgress = true;
             setGhButtonsBusy(true);
-            setGhSyncStatus('Suche & lade Daten aus GitHub Gist...', 'neutral');
+            updateHeaderCloudPill('☁️ Lädt…', 'busy');
+            setGhSyncStatus('Prüfe & lade Daten aus GitHub Gist...', 'neutral');
 
             try {
                 if (!gistId) {
                     gistId = await findExistingFinanzFuxGist(token) || '';
                     if (!gistId) {
+                        if (silent && state.updatedAt > 0 && getGhAutoFlag(GH_AUTO_PUSH_KEY)) {
+                            cloudSyncInProgress = false;
+                            setGhButtonsBusy(false);
+                            await pushToGitHubGist({ silent: true });
+                            return;
+                        }
                         throw new Error('Kein privater Gist mit „finanzfux-sync.json“ gefunden. Bitte zuerst am Quellgerät in die Cloud speichern.');
                     }
                     saveDetectedGistId(gistId);
@@ -2445,10 +2760,38 @@
                     throw new Error('Die Cloud-Datei enthält kein gültiges FinanzFux-Format.');
                 }
 
+                const cloudUpdatedAt = typeof parsed.updatedAt === 'number'
+                    ? parsed.updatedAt
+                    : (gist.updated_at ? Date.parse(gist.updated_at) || 0 : 0);
+                const localUpdatedAt = typeof state.updatedAt === 'number' ? state.updatedAt : 0;
+
+                // Zeitstempel-Schutz bei automatischem Start-Abruf
+                if (!force && localUpdatedAt > cloudUpdatedAt) {
+                    const stamp = new Date().toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+                    setGhSyncStatus(`Lokaler Stand ist neuer (${stamp}) – lade Änderungen hoch...`, 'neutral');
+                    cloudSyncInProgress = false;
+                    setGhButtonsBusy(false);
+                    if (getGhAutoFlag(GH_AUTO_PUSH_KEY)) {
+                        await pushToGitHubGist({ silent: true });
+                    } else {
+                        updateHeaderCloudPill('☁️ Lokal neuer', 'pending');
+                    }
+                    return;
+                }
+
+                if (!force && cloudUpdatedAt === localUpdatedAt && localUpdatedAt > 0) {
+                    const stamp = new Date().toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+                    try { localStorage.setItem(GH_LAST_SYNC_KEY, `${stamp} (Aktuell)`); } catch (e) {}
+                    setGhSyncStatus(`Bereits auf dem neuesten Stand (${stamp}) · Gist-ID: ${gistId}`, 'success');
+                    updateHeaderCloudPill('☁️ Synchronisiert', 'synced');
+                    return;
+                }
+
                 const def = getDefaultState();
                 state = {
                     ...def,
                     ...parsed,
+                    updatedAt: cloudUpdatedAt || Date.now(),
                     settings: { ...def.settings, ...(parsed.settings || {}) },
                     selfEmp: {
                         ...def.selfEmp,
@@ -2460,18 +2803,39 @@
                     forecastOverrides: parsed.forecastOverrides || {}
                 };
 
-                saveState();
+                saveState({ skipAutoPush: true, preserveTimestamp: true });
                 switchTab(activeTab);
 
                 const stamp = new Date().toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
                 try { localStorage.setItem(GH_LAST_SYNC_KEY, `${stamp} (Geladen)`); } catch (e) {}
                 setGhSyncStatus(`Erfolgreich geladen (${stamp}) · Gist-ID: ${gistId}`, 'success');
-                showToast('Daten aus privatem GitHub Gist geladen!');
+                updateHeaderCloudPill('☁️ Synchronisiert', 'synced');
+                if (!silent) {
+                    showToast('Daten aus privatem GitHub Gist geladen!');
+                } else {
+                    showToast('☁️ Cloud-Daten automatisch aktualisiert.');
+                }
             } catch (err) {
                 setGhSyncStatus(err.message || 'Fehler beim Laden aus der Cloud.', 'error');
-                showToast(err.message || 'Laden aus der Cloud fehlgeschlagen.', 'error');
+                updateHeaderCloudPill('☁️ Offline / Fehler', 'error');
+                if (!silent) showToast(err.message || 'Laden aus der Cloud fehlgeschlagen.', 'error');
             } finally {
+                cloudSyncInProgress = false;
                 setGhButtonsBusy(false);
+            }
+        }
+
+        function runStartupCloudSync() {
+            let token = '';
+            try { token = (localStorage.getItem(GH_TOKEN_KEY) || '').trim(); } catch (e) {}
+            if (!token) {
+                updateHeaderCloudPill('☁️ Lokal', 'neutral');
+                return;
+            }
+            if (getGhAutoFlag(GH_AUTO_PULL_KEY)) {
+                pullFromGitHubGist({ silent: true, force: false });
+            } else {
+                updateHeaderCloudPill('☁️ Bereit', 'neutral');
             }
         }
 
@@ -2512,6 +2876,7 @@
                 weekday: 'long', day: '2-digit', month: 'long', year: 'numeric'
             });
             switchTab('current');
+            runStartupCloudSync();
         };
     </script>
 </body>
