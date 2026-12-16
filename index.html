@@ -885,7 +885,15 @@
                         <span class="badge badge-amber">inkl. Anteilig</span>
                     </div>
                     <div id="se-kpi-costs" class="kpi-value" style="color:var(--red);">-0,00 €</div>
-                    <div id="se-kpi-costs-foot" class="kpi-foot">Fix + Quartal/Jahr + Essen + SE-Kosten</div>
+                    <div id="se-kpi-costs-foot" class="kpi-foot">Fix + Quartal/Jahr + Essen</div>
+                    <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-top:6px; padding-top:8px; border-top:1px dashed var(--border-strong);">
+                        <label class="toggle-label" style="font-size:0.75rem; color:var(--text-secondary);">
+                            <input type="checkbox" id="se-kpi-drop-rent-quick" style="width:15px; height:15px;" onchange="onSelfEmpField('dropRent', this.checked, true)">
+                            <span>Ohne Miete rechnen</span>
+                        </label>
+                        <button type="button" id="se-costs-breakdown-btn" class="btn btn-subtle btn-sm" style="padding:3px 8px; font-size:0.72rem;" onclick="toggleSeCostsBreakdown()">Aufschlüsselung anzeigen ▾</button>
+                    </div>
+                    <div id="se-costs-breakdown-box" style="display:none; margin-top:6px; padding:10px; background:var(--bg-surface); border:1px solid var(--border); border-radius:var(--radius-sm); font-size:0.76rem;"></div>
                 </div>
 
                 <div id="se-kpi-saldo-card" class="kpi-card hero-pos">
@@ -1222,7 +1230,6 @@
                     { id: 'exp_trading', name: 'Trading', type: 'expense', amount: 50.00, months: [...ALL_MONTHS], paid: true, monthOverride: null },
                     { id: 'exp_media', name: 'Media', type: 'expense', amount: 19.00, months: [...ALL_MONTHS], paid: false, monthOverride: null },
                     { id: 'exp_kredit', name: 'Kredit', type: 'expense', amount: 196.00, months: [...ALL_MONTHS], paid: false, monthOverride: null },
-                    { id: 'exp_autofin', name: 'Finanzierung Auto', type: 'expense', amount: 95.00, months: [...ALL_MONTHS], paid: true, monthOverride: null },
                     { id: 'exp_music', name: 'Music', type: 'expense', amount: 15.00, months: [...ALL_MONTHS], paid: false, monthOverride: null },
                     { id: 'exp_handy', name: 'Handy', type: 'expense', amount: 11.00, months: [...ALL_MONTHS], paid: false, monthOverride: null },
                     // Quartals- & Jahreskosten
@@ -1248,8 +1255,8 @@
                     dropRegularIncome: true,
                     dropRent: true,
                     extraCosts: [
-                        { id: 'sec_kv', name: 'Krankenversicherung (KV/PV)', amount: 250 },
-                        { id: 'sec_tools', name: 'Betriebskosten / Tools', amount: 80 }
+                        { id: 'sec_kv', name: 'Krankenversicherung (KV/PV)', amount: 0 },
+                        { id: 'sec_tools', name: 'Betriebskosten / Tools', amount: 0 }
                     ]
                 },
                 forecastSpecials: [],
@@ -1260,6 +1267,7 @@
         let state = loadState();
         let activeTab = 'current';
         let expandedMonths = {};
+        let seCostsBreakdownOpen = false;
 
         function loadState() {
             try {
@@ -2100,6 +2108,8 @@
 
             document.getElementById('se-drop-income').checked = !!se.dropRegularIncome;
             document.getElementById('se-drop-rent').checked = !!se.dropRent;
+            const quickRentCb = document.getElementById('se-kpi-drop-rent-quick');
+            if (quickRentCb) quickRentCb.checked = !!se.dropRent;
 
             const costsEl = document.getElementById('se-costs-list');
             costsEl.innerHTML = (se.extraCosts || []).map(c => `
@@ -2117,6 +2127,14 @@
             recalcSelfEmpKPIs();
         }
 
+        function toggleSeCostsBreakdown() {
+            seCostsBreakdownOpen = !seCostsBreakdownOpen;
+            const box = document.getElementById('se-costs-breakdown-box');
+            const btn = document.getElementById('se-costs-breakdown-btn');
+            if (box) box.style.display = seCostsBreakdownOpen ? 'block' : 'none';
+            if (btn) btn.textContent = seCostsBreakdownOpen ? 'Aufschlüsselung ausblenden ▴' : 'Aufschlüsselung anzeigen ▾';
+        }
+
         function recalcSelfEmpKPIs() {
             const se = state.selfEmp;
             const gross = Number(se.grossRevenue) || 0;
@@ -2127,16 +2145,53 @@
             document.getElementById('se-tax-euro').textContent = formatEuro(taxEuro);
             document.getElementById('se-net-euro').textContent = formatEuro(netHonorar);
 
-            // Durchschnittliche monatliche Fixkosten berechnen
+            const quickRentCb = document.getElementById('se-kpi-drop-rent-quick');
+            if (quickRentCb) quickRentCb.checked = !!se.dropRent;
+
+            // Durchschnittliche monatliche Fixkosten berechnen & Einzelposten für Aufschlüsselung sammeln
             let regularMonthlyExpenses = 0;
+            let omittedRentAmount = 0;
+            const breakdownLines = [];
+
             state.items.filter(i => i.type === 'expense').forEach(item => {
-                if (item.isRent && se.dropRent) return;
                 const count = Array.isArray(item.months) ? item.months.length : 12;
-                regularMonthlyExpenses += ((Number(item.amount) || 0) * count) / 12;
+                const monthlyShare = ((Number(item.amount) || 0) * count) / 12;
+                const isRentItem = item.isRent || item.name.trim().toLowerCase() === 'miete';
+
+                if (isRentItem && se.dropRent) {
+                    omittedRentAmount += monthlyShare;
+                    return;
+                }
+
+                regularMonthlyExpenses += monthlyShare;
+                if (monthlyShare > 0) {
+                    const cycleHint = count === 12
+                        ? 'monatlich'
+                        : `${count}×/Jahr (${formatEuro(item.amount)} ÷ ${12 / count})`;
+                    breakdownLines.push({
+                        label: `${escHtml(item.name)} (${cycleHint})`,
+                        amount: monthlyShare
+                    });
+                }
             });
 
             const foodMonthly = Number(state.settings.foodMonthly) || 0;
-            const extraSeCosts = (se.extraCosts || []).reduce((s, c) => s + (Number(c.amount) || 0), 0);
+            if (foodMonthly > 0) {
+                breakdownLines.push({
+                    label: 'Lebensmittel-Monatsbudget',
+                    amount: foodMonthly
+                });
+            }
+
+            const activeExtraCosts = (se.extraCosts || []).filter(c => (Number(c.amount) || 0) > 0);
+            const extraSeCosts = activeExtraCosts.reduce((s, c) => s + (Number(c.amount) || 0), 0);
+            activeExtraCosts.forEach(c => {
+                breakdownLines.push({
+                    label: `${escHtml(c.name)} (SE-Kosten)`,
+                    amount: Number(c.amount) || 0
+                });
+            });
+
             const totalMonthlyCosts = regularMonthlyExpenses + foodMonthly + extraSeCosts;
 
             // Weiterlaufendes Angestellten-Einkommen (falls nicht deaktiviert)
@@ -2158,8 +2213,33 @@
 
             document.getElementById('se-kpi-costs').textContent = `-${formatEuro(totalMonthlyCosts)}`;
             document.getElementById('se-kpi-costs-foot').textContent =
-                `Fix ${formatEuro(regularMonthlyExpenses)} + Essen ${formatEuro(foodMonthly)} + SE ${formatEuro(extraSeCosts)}`;
+                `Fix ${formatEuro(regularMonthlyExpenses)} + Essen ${formatEuro(foodMonthly)}` +
+                (extraSeCosts > 0 ? ` + SE ${formatEuro(extraSeCosts)}` : '') +
+                (se.dropRent ? ' · ohne Miete' : '');
             document.getElementById('se-extra-costs-sum').textContent = formatEuro(extraSeCosts);
+
+            // Aufschlüsselungs-Box aktualisieren
+            const breakdownBox = document.getElementById('se-costs-breakdown-box');
+            if (breakdownBox) {
+                let html = '';
+                if (se.dropRent && omittedRentAmount > 0) {
+                    html += `<div style="display:flex; justify-content:space-between; color:var(--green); font-weight:700; padding-bottom:5px; margin-bottom:5px; border-bottom:1px dashed var(--border-strong);">
+                        <span>✓ Miete herausgerechnet</span>
+                        <span>−${formatEuro(omittedRentAmount)}</span>
+                    </div>`;
+                }
+                html += breakdownLines.map(line => `
+                    <div style="display:flex; justify-content:space-between; gap:8px; padding:2px 0; color:var(--text-secondary);">
+                        <span>${line.label}</span>
+                        <strong style="color:var(--text-main); white-space:nowrap;">${formatEuro(line.amount)}</strong>
+                    </div>
+                `).join('');
+                html += `<div style="display:flex; justify-content:space-between; padding-top:5px; margin-top:5px; border-top:1px solid var(--border-strong); font-weight:800; color:var(--text-main);">
+                    <span>Summe monatlich</span>
+                    <span style="color:var(--red);">${formatEuro(totalMonthlyCosts)}</span>
+                </div>`;
+                breakdownBox.innerHTML = html;
+            }
 
             const saldoCard = document.getElementById('se-kpi-saldo-card');
             saldoCard.className = 'kpi-card ' + (monthlySaldo >= 0 ? 'hero-pos' : 'hero-neg');
