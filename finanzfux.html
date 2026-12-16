@@ -1,0 +1,2256 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FinanzFux – Kontokalkulation, Vorschau & Selbstständigkeit</title>
+    <!-- Geometrisches Fuchs-Logo als SVG-Favicon (100 % offline) -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='fg' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23f97316'/%3E%3Cstop offset='100%25' stop-color='%23ea580c'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='%23fff7ed'/%3E%3Cpolygon points='14,14 27,24 37,24 50,14 54,34 32,54 10,34' fill='url(%23fg)'/%3E%3Cpolygon points='17,19 24,25 18,28' fill='%237c2d12'/%3E%3Cpolygon points='47,19 40,25 46,28' fill='%237c2d12'/%3E%3Cpolygon points='10,34 25,38 32,54' fill='%23ffffff'/%3E%3Cpolygon points='54,34 39,38 32,54' fill='%23ffffff'/%3E%3Ccircle cx='23' cy='34' r='2.6' fill='%230f172a'/%3E%3Ccircle cx='41' cy='34' r='2.6' fill='%230f172a'/%3E%3Cpolygon points='28,45 36,45 32,50' fill='%230f172a'/%3E%3C/svg%3E" />
+    <link rel="shortcut icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='fg' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23f97316'/%3E%3Cstop offset='100%25' stop-color='%23ea580c'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='%23fff7ed'/%3E%3Cpolygon points='14,14 27,24 37,24 50,14 54,34 32,54 10,34' fill='url(%23fg)'/%3E%3Cpolygon points='17,19 24,25 18,28' fill='%237c2d12'/%3E%3Cpolygon points='47,19 40,25 46,28' fill='%237c2d12'/%3E%3Cpolygon points='10,34 25,38 32,54' fill='%23ffffff'/%3E%3Cpolygon points='54,34 39,38 32,54' fill='%23ffffff'/%3E%3Ccircle cx='23' cy='34' r='2.6' fill='%230f172a'/%3E%3Ccircle cx='41' cy='34' r='2.6' fill='%230f172a'/%3E%3Cpolygon points='28,45 36,45 32,50' fill='%230f172a'/%3E%3C/svg%3E" />
+    <style>
+        /* =====================================================================
+           DESIGN TOKENS – HELLES, FREUNDLICHES, FARBIGES LIGHT-THEME
+           ===================================================================== */
+        :root {
+            --bg-page: #f1f5f9;
+            --bg-surface: #f8fafc;
+            --bg-card: #ffffff;
+            --bg-input: #ffffff;
+            --border: #e2e8f0;
+            --border-strong: #cbd5e1;
+            --text-main: #0f172a;
+            --text-secondary: #334155;
+            --text-muted: #64748b;
+
+            --orange: #ea580c;
+            --orange-light: #f97316;
+            --orange-soft: #fff7ed;
+            --orange-border: #fed7aa;
+
+            --green: #059669;
+            --green-light: #10b981;
+            --green-soft: #ecfdf5;
+            --green-border: #a7f3d0;
+
+            --red: #dc2626;
+            --red-light: #ef4444;
+            --red-soft: #fef2f2;
+            --red-border: #fecaca;
+
+            --blue: #2563eb;
+            --blue-soft: #eff6ff;
+            --blue-border: #bfdbfe;
+
+            --purple: #7c3aed;
+            --purple-soft: #f5f3ff;
+            --purple-border: #ddd6fe;
+
+            --amber: #d97706;
+            --amber-soft: #fffbeb;
+            --amber-border: #fde68a;
+
+            --radius-lg: 16px;
+            --radius-md: 12px;
+            --radius-sm: 8px;
+            --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.04);
+            --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.06);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: var(--bg-page);
+            color: var(--text-main);
+            line-height: 1.45;
+            font-variant-numeric: tabular-nums;
+            padding-bottom: 88px;
+            min-height: 100vh;
+        }
+
+        /* =====================================================================
+           HEADER & NAVIGATION
+           ===================================================================== */
+        header {
+            background: rgba(255, 255, 255, 0.94);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+            z-index: 40;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .header-inner {
+            max-width: 1160px;
+            margin: 0 auto;
+            padding: 12px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+        }
+
+        .brand { display: flex; align-items: center; gap: 12px; }
+
+        .brand-logo {
+            width: 42px; height: 42px;
+            border-radius: 12px;
+            background: var(--orange-soft);
+            border: 1px solid var(--orange-border);
+            box-shadow: 0 4px 12px rgba(234, 88, 12, 0.16);
+            overflow: hidden;
+            flex-shrink: 0;
+        }
+        .brand-logo svg { width: 100%; height: 100%; display: block; }
+
+        .brand-title { font-size: 1.2rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
+        .brand-title span { color: var(--orange); }
+        .brand-sub { font-size: 0.74rem; color: var(--text-muted); margin-top: 2px; font-weight: 500; }
+
+        .desktop-nav {
+            display: none;
+            background: var(--bg-page);
+            border: 1px solid var(--border);
+            padding: 4px;
+            border-radius: 12px;
+            gap: 4px;
+        }
+
+        .desktop-nav button {
+            background: transparent;
+            color: var(--text-secondary);
+            border: none;
+            padding: 8px 14px;
+            border-radius: 9px;
+            font-size: 0.84rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .desktop-nav button:hover { color: var(--text-main); background: rgba(255, 255, 255, 0.75); }
+        .desktop-nav button.active {
+            background: linear-gradient(135deg, var(--orange-light), var(--orange));
+            color: #ffffff;
+            box-shadow: 0 3px 10px rgba(234, 88, 12, 0.25);
+        }
+
+        .mobile-nav {
+            position: fixed;
+            bottom: 0; left: 0; right: 0;
+            z-index: 40;
+            background: rgba(255, 255, 255, 0.97);
+            backdrop-filter: blur(12px);
+            border-top: 1px solid var(--border);
+            display: flex;
+            padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+            gap: 4px;
+            box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.06);
+        }
+
+        .mobile-nav button {
+            flex: 1;
+            background: transparent;
+            border: none;
+            border-radius: 10px;
+            padding: 7px 2px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+            font-size: 0.69rem;
+            font-weight: 700;
+            color: var(--text-muted);
+            cursor: pointer;
+        }
+        .mobile-nav button.active { background: var(--orange-soft); color: var(--orange); }
+
+        /* =====================================================================
+           LAYOUT & KARTEN
+           ===================================================================== */
+        main { max-width: 1160px; margin: 0 auto; padding: 20px 14px; }
+
+        .tab-view { display: none; flex-direction: column; gap: 18px; }
+        .tab-view.active { display: flex; }
+
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: 18px;
+            box-shadow: var(--shadow-md);
+        }
+
+        .card-blue {
+            background: linear-gradient(135deg, #eff6ff 0%, #ffffff 100%);
+            border: 1px solid var(--blue-border);
+        }
+
+        .card-orange {
+            background: linear-gradient(135deg, #fff7ed 0%, #ffffff 100%);
+            border: 1px solid var(--orange-border);
+        }
+
+        .card-header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+
+        .card-title { font-size: 1rem; font-weight: 800; color: var(--text-main); display: flex; align-items: center; gap: 8px; }
+        .card-sub { font-size: 0.78rem; color: var(--text-muted); margin-top: 2px; }
+
+        .grid-2 { display: grid; grid-template-columns: 1fr; gap: 18px; }
+        .grid-3 { display: grid; grid-template-columns: 1fr; gap: 12px; }
+
+        /* =====================================================================
+           HERO KPI-KARTEN
+           ===================================================================== */
+        .kpi-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+
+        .kpi-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            box-shadow: var(--shadow-md);
+        }
+        .kpi-card.kpi-blue { border-top: 4px solid var(--blue); }
+        .kpi-card.kpi-amber { border-top: 4px solid var(--amber); }
+        .kpi-card.kpi-orange { border-top: 4px solid var(--orange); }
+
+        .kpi-card.hero-pos {
+            background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+            color: #ffffff;
+            border: none;
+            box-shadow: 0 10px 26px rgba(5, 150, 105, 0.28);
+        }
+        .kpi-card.hero-neg {
+            background: linear-gradient(135deg, #dc2626 0%, #ef4444 100%);
+            color: #ffffff;
+            border: none;
+            box-shadow: 0 10px 26px rgba(220, 38, 38, 0.28);
+        }
+        .kpi-card.hero-pos .kpi-label, .kpi-card.hero-pos .kpi-foot,
+        .kpi-card.hero-neg .kpi-label, .kpi-card.hero-neg .kpi-foot {
+            color: rgba(255, 255, 255, 0.92);
+        }
+
+        .kpi-label {
+            font-size: 0.73rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--text-muted);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+        .kpi-value { font-size: 1.95rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
+        .kpi-foot { font-size: 0.78rem; color: var(--text-muted); font-weight: 500; }
+
+        /* =====================================================================
+           BANNER & STEUERLEISTEN
+           ===================================================================== */
+        .flex-banner {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .payday-days-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: var(--blue);
+            color: #ffffff;
+            padding: 8px 14px;
+            border-radius: 999px;
+            font-size: 0.86rem;
+            font-weight: 800;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.22);
+        }
+
+        /* =====================================================================
+           INPUTS, SLIDER, BUTTONS & BADGES
+           ===================================================================== */
+        input[type="text"], input[type="number"], input[type="date"], select {
+            font-family: inherit;
+            font-size: 0.88rem;
+            font-weight: 600;
+            color: var(--text-main);
+            background: var(--bg-input);
+            border: 1.5px solid var(--border-strong);
+            border-radius: var(--radius-sm);
+            padding: 8px 10px;
+            width: 100%;
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+        input:focus, select:focus {
+            outline: none;
+            border-color: var(--blue);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+        }
+        input[type="number"] { text-align: right; }
+
+        input[type="range"] {
+            width: 100%;
+            accent-color: var(--orange);
+            cursor: pointer;
+            height: 6px;
+        }
+
+        .euro-wrap { position: relative; width: 114px; flex-shrink: 0; }
+        .euro-wrap input { padding-right: 24px; }
+        .euro-wrap::after {
+            content: "€";
+            position: absolute; right: 9px; top: 50%; transform: translateY(-50%);
+            font-size: 0.82rem; font-weight: 700; color: var(--text-muted); pointer-events: none;
+        }
+
+        .pct-wrap { position: relative; width: 92px; flex-shrink: 0; }
+        .pct-wrap input { padding-right: 24px; }
+        .pct-wrap::after {
+            content: "%";
+            position: absolute; right: 9px; top: 50%; transform: translateY(-50%);
+            font-size: 0.82rem; font-weight: 700; color: var(--text-muted); pointer-events: none;
+        }
+
+        .field-label { display: block; font-size: 0.74rem; font-weight: 700; color: var(--text-secondary); margin-bottom: 4px; }
+
+        .btn {
+            font-family: inherit;
+            font-size: 0.82rem;
+            font-weight: 700;
+            padding: 8px 14px;
+            border-radius: var(--radius-sm);
+            border: 1px solid transparent;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            transition: all 0.15s ease;
+            white-space: nowrap;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, var(--orange-light), var(--orange));
+            color: #ffffff;
+            box-shadow: 0 3px 10px rgba(234, 88, 12, 0.22);
+        }
+        .btn-primary:hover { filter: brightness(0.95); }
+        .btn-blue { background: var(--blue); color: #ffffff; }
+        .btn-blue:hover { background: #1d4ed8; }
+        .btn-subtle { background: var(--bg-surface); color: var(--text-secondary); border-color: var(--border-strong); }
+        .btn-subtle:hover { background: #e2e8f0; color: var(--text-main); }
+        .btn-danger-soft { background: var(--red-soft); color: var(--red); border-color: var(--red-border); }
+        .btn-danger-soft:hover { background: #fee2e2; }
+        .btn-sm { padding: 5px 10px; font-size: 0.75rem; }
+
+        .badge {
+            display: inline-flex; align-items: center; gap: 4px;
+            padding: 2px 8px; border-radius: 999px;
+            font-size: 0.7rem; font-weight: 700;
+        }
+        .badge-green { background: var(--green-soft); color: var(--green); border: 1px solid var(--green-border); }
+        .badge-amber { background: var(--amber-soft); color: var(--amber); border: 1px solid var(--amber-border); }
+        .badge-orange { background: var(--orange-soft); color: var(--orange); border: 1px solid var(--orange-border); }
+        .badge-red { background: var(--red-soft); color: var(--red); border: 1px solid var(--red-border); }
+        .badge-blue { background: var(--blue-soft); color: var(--blue); border: 1px solid var(--blue-border); }
+        .badge-purple { background: var(--purple-soft); color: var(--purple); border: 1px solid var(--purple-border); }
+        .badge-white { background: rgba(255, 255, 255, 0.22); color: #ffffff; }
+
+        .toggle-label {
+            display: inline-flex; align-items: center; gap: 9px;
+            font-size: 0.88rem; font-weight: 700; color: var(--text-main); cursor: pointer;
+        }
+        .toggle-label input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--orange); cursor: pointer; }
+
+        /* =====================================================================
+           LISTEN & CHECKLISTEN
+           ===================================================================== */
+        .row-item {
+            display: flex; align-items: center; justify-content: space-between;
+            gap: 10px; padding: 10px 0;
+            border-bottom: 1px solid var(--border);
+        }
+        .row-item:last-child { border-bottom: none; }
+        .row-item.is-paid { opacity: 0.5; }
+        .row-item.is-paid .item-label { text-decoration: line-through; color: var(--text-muted); }
+
+        .check-btn {
+            width: 24px; height: 24px; border-radius: 7px;
+            border: 2px solid var(--border-strong); background: #ffffff; color: #ffffff;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 0.85rem; font-weight: 800; cursor: pointer; flex-shrink: 0;
+            transition: all 0.15s;
+        }
+        .check-btn:hover { border-color: var(--green); }
+        .check-btn.checked { background: var(--green); border-color: var(--green); }
+
+        .item-main { flex: 1; min-width: 0; }
+        .item-label { font-size: 0.9rem; font-weight: 700; color: var(--text-main); display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+        .item-hint { font-size: 0.74rem; color: var(--text-muted); }
+
+        /* =====================================================================
+           TAB 2: VORSCHAU, DIAGRAMM & AUFKLAPPBARE MONATE
+           ===================================================================== */
+        .quick-add-grid { display: grid; grid-template-columns: 1fr; gap: 10px; align-items: end; }
+        .chart-wrap { width: 100%; overflow-x: auto; padding-top: 6px; }
+
+        .month-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            margin-bottom: 10px;
+            overflow: hidden;
+            transition: border-color 0.15s;
+        }
+        .month-card:hover { border-color: var(--border-strong); }
+        .month-card.is-se { border-left: 4px solid var(--orange); background: #fffdfb; }
+        .month-card.has-special { border-color: var(--orange-border); }
+
+        .month-summary {
+            padding: 13px 14px;
+            display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+            gap: 12px; cursor: pointer;
+        }
+        .month-left { display: flex; align-items: center; gap: 10px; min-width: 165px; }
+        .month-chevron { font-size: 0.75rem; color: var(--text-muted); transition: transform 0.15s; }
+        .month-card.expanded .month-chevron { transform: rotate(90deg); color: var(--orange); }
+
+        .month-badges { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; min-width: 180px; }
+
+        .special-chip {
+            display: inline-flex; align-items: center; gap: 5px;
+            padding: 3px 9px; border-radius: 999px; font-size: 0.72rem; font-weight: 700;
+        }
+        .special-chip.expense { background: var(--red-soft); color: var(--red); border: 1px solid var(--red-border); }
+        .special-chip.income { background: var(--green-soft); color: var(--green); border: 1px solid var(--green-border); }
+
+        .chip-del {
+            background: transparent; border: none; color: inherit;
+            font-weight: 800; cursor: pointer; padding: 0 2px; font-size: 0.88rem; line-height: 1;
+        }
+
+        .month-numbers { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; font-size: 0.82rem; }
+        .m-stat { text-align: right; min-width: 82px; }
+        .m-stat-lbl { font-size: 0.67rem; color: var(--text-muted); text-transform: uppercase; font-weight: 700; }
+        .m-stat-val { font-weight: 800; font-size: 0.9rem; }
+
+        .month-details {
+            display: none;
+            background: var(--bg-surface);
+            border-top: 1px solid var(--border);
+            padding: 14px;
+        }
+        .month-card.expanded .month-details { display: block; }
+
+        /* =====================================================================
+           TAB 3: SELBSTSTÄNDIGKEIT
+           ===================================================================== */
+        .slider-box {
+            background: var(--bg-surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .breakeven-box {
+            background: linear-gradient(135deg, #fff7ed 0%, #ffffff 100%);
+            border: 1.5px solid var(--orange-border);
+            border-radius: var(--radius-md);
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        /* =====================================================================
+           TAB 4: VERWALTUNG & MONATS-PILLS
+           ===================================================================== */
+        .manage-card-row {
+            background: var(--bg-surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            padding: 12px;
+            margin-bottom: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .manage-top { display: grid; grid-template-columns: 1fr; gap: 8px; align-items: center; }
+
+        .month-pills {
+            display: flex; flex-wrap: wrap; gap: 5px;
+            padding-top: 8px; border-top: 1px dashed var(--border-strong); align-items: center;
+        }
+        .month-pill {
+            padding: 4px 8px; border-radius: 6px;
+            border: 1px solid var(--border-strong); background: #ffffff;
+            color: var(--text-secondary); font-size: 0.72rem; font-weight: 700; cursor: pointer;
+        }
+        .month-pill:hover { border-color: var(--orange); }
+        .month-pill.active { background: var(--orange); border-color: var(--orange); color: #ffffff; }
+
+        .quick-pill {
+            padding: 4px 8px; border-radius: 6px;
+            border: 1px solid var(--blue-border); background: var(--blue-soft);
+            color: var(--blue); font-size: 0.7rem; font-weight: 700; cursor: pointer;
+        }
+
+        /* =====================================================================
+           TOAST & CUSTOM MODAL (STATT ALERT / CONFIRM)
+           ===================================================================== */
+        #toast-box {
+            position: fixed; top: 74px; right: 16px; z-index: 60;
+            display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+        }
+        .toast {
+            background: var(--text-main); color: #ffffff;
+            padding: 10px 16px; border-radius: 10px; font-size: 0.82rem; font-weight: 600;
+            box-shadow: 0 10px 24px rgba(15, 23, 42, 0.2); transition: opacity 0.25s ease;
+        }
+        .toast.success { background: var(--green); }
+        .toast.error { background: var(--red); }
+
+        .modal-backdrop {
+            position: fixed; inset: 0; background: rgba(15, 23, 42, 0.5);
+            backdrop-filter: blur(4px); z-index: 70;
+            display: none; align-items: center; justify-content: center; padding: 16px;
+        }
+        .modal-backdrop.open { display: flex; }
+        .modal-box {
+            background: #ffffff; border: 1px solid var(--border);
+            border-radius: var(--radius-lg); max-width: 420px; width: 100%;
+            padding: 22px; box-shadow: 0 24px 48px rgba(15, 23, 42, 0.18);
+        }
+        .modal-title { font-size: 1.05rem; font-weight: 800; margin-bottom: 8px; }
+        .modal-text { font-size: 0.86rem; color: var(--text-secondary); margin-bottom: 18px; }
+        .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+        /* =====================================================================
+           RESPONSIVE BREAKPOINTS
+           ===================================================================== */
+        @media (min-width: 768px) {
+            body { padding-bottom: 36px; }
+            .desktop-nav { display: flex; }
+            .mobile-nav { display: none; }
+            .kpi-grid { grid-template-columns: repeat(3, 1fr); }
+            .grid-2 { grid-template-columns: 1fr 1fr; }
+            .grid-3 { grid-template-columns: repeat(3, 1fr); }
+            .quick-add-grid { grid-template-columns: 1.1fr 1.8fr 1.3fr 1fr auto; }
+            .manage-top { grid-template-columns: 2fr 125px 125px auto; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="toast-box"></div>
+
+    <!-- Custom Confirm Modal -->
+    <div id="modal-backdrop" class="modal-backdrop">
+        <div class="modal-box">
+            <div id="modal-title" class="modal-title">Bestätigung</div>
+            <div id="modal-text" class="modal-text"></div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-subtle" id="modal-cancel">Abbrechen</button>
+                <button type="button" class="btn btn-primary" id="modal-ok">Bestätigen</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <header>
+        <div class="header-inner">
+            <div class="brand">
+                <div class="brand-logo" aria-hidden="true">
+                    <!-- Geometrisches Fuchs-Logo -->
+                    <svg id="brand-fox-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+                        <defs>
+                            <linearGradient id="fg-header" x1="0" y1="0" x2="1" y2="1">
+                                <stop offset="0%" stop-color="#f97316"/>
+                                <stop offset="100%" stop-color="#ea580c"/>
+                            </linearGradient>
+                        </defs>
+                        <rect width="64" height="64" rx="14" fill="#fff7ed"/>
+                        <polygon points="14,14 27,24 37,24 50,14 54,34 32,54 10,34" fill="url(#fg-header)"/>
+                        <polygon points="17,19 24,25 18,28" fill="#7c2d12"/>
+                        <polygon points="47,19 40,25 46,28" fill="#7c2d12"/>
+                        <polygon points="10,34 25,38 32,54" fill="#ffffff"/>
+                        <polygon points="54,34 39,38 32,54" fill="#ffffff"/>
+                        <circle cx="23" cy="34" r="2.6" fill="#0f172a"/>
+                        <circle cx="41" cy="34" r="2.6" fill="#0f172a"/>
+                        <polygon points="28,45 36,45 32,50" fill="#0f172a"/>
+                    </svg>
+                </div>
+                <div>
+                    <div class="brand-title">Finanz<span>Fux</span></div>
+                    <div id="header-date" class="brand-sub">Kontokalkulation & Zukunftsplaner</div>
+                </div>
+            </div>
+
+            <nav class="desktop-nav" aria-label="Hauptnavigation">
+                <button type="button" id="dnav-current" class="active" onclick="switchTab('current')">Aktuelle Lage</button>
+                <button type="button" id="dnav-forecast" onclick="switchTab('forecast')">Monats-Vorschau</button>
+                <button type="button" id="dnav-selfemp" onclick="switchTab('selfemp')">Selbstständigkeit</button>
+                <button type="button" id="dnav-manage" onclick="switchTab('manage')">Posten & Backup</button>
+            </nav>
+        </div>
+    </header>
+
+    <main>
+        <!-- ===================================================================
+             TAB 1: AKTUELLE LAGE (TAGES-COCKPIT)
+             =================================================================== -->
+        <section id="tab-current" class="tab-view active">
+
+            <!-- Farbige Hero-KPI-Karten -->
+            <div class="kpi-grid">
+                <div class="kpi-card kpi-blue">
+                    <div class="kpi-label">
+                        <span>Liquides Geld gesamt</span>
+                        <span class="badge badge-blue">Konten + Bar</span>
+                    </div>
+                    <div id="kpi-liquid" class="kpi-value" style="color:var(--text-main);">0,00 €</div>
+                    <div class="kpi-foot">Sparda + Trade + Bargeld</div>
+                </div>
+
+                <div class="kpi-card kpi-amber">
+                    <div class="kpi-label">
+                        <span>Noch offen bis Geldeingang</span>
+                        <span id="kpi-open-badge" class="badge badge-amber">0 offen</span>
+                    </div>
+                    <div id="kpi-open-total" class="kpi-value" style="color:var(--red);">-0,00 €</div>
+                    <div id="kpi-open-breakdown" class="kpi-foot">Fixkosten + Einmal + Essen + Sprit</div>
+                </div>
+
+                <div id="kpi-saldo-card" class="kpi-card hero-pos">
+                    <div class="kpi-label">
+                        <span>Frei verfügbar bis Geldeingang</span>
+                        <span id="kpi-days-badge" class="badge badge-white">noch 0 Tage</span>
+                    </div>
+                    <div id="kpi-saldo" class="kpi-value">0,00 €</div>
+                    <div id="kpi-saldo-perday" class="kpi-foot">0,00 € / Tag verfügbar</div>
+                </div>
+            </div>
+
+            <!-- Kalenderansicht: Nächster Geldeingang -->
+            <div class="card card-blue">
+                <div class="flex-banner">
+                    <div>
+                        <div class="card-title" style="color:var(--blue);">📅 Nächster Geldeingang</div>
+                        <div class="card-sub">Wähle dein Datum im Kalender – Resttage & Lebensmittel-Restbudget aktualisieren sich sofort.</div>
+                    </div>
+                    <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px;">
+                        <input type="date" id="input-payday" style="width:165px;" onchange="onPaydayChange(this.value)">
+                        <button type="button" class="btn btn-subtle btn-sm" onclick="setPaydayEndOfMonth()">Monatsende</button>
+                        <div id="payday-days-pill" class="payday-days-pill">noch 0 Tage</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <!-- Linke Spalte: Liquide Konten + Lebensmittel & Sprit -->
+                <div style="display:flex; flex-direction:column; gap:18px;">
+                    <div class="card">
+                        <div class="card-header">
+                            <div>
+                                <div class="card-title">💳 Liquide Konten</div>
+                                <div class="card-sub">Aktuelle Kontostände & Bargeld direkt live eintragen</div>
+                            </div>
+                        </div>
+                        <div id="liquid-accounts-container"></div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <div>
+                                <div class="card-title">🛒 Lebensmittel & Sprit bis Geldeingang</div>
+                                <div class="card-sub">Werden automatisch vom frei verfügbaren Saldo abgezogen</div>
+                            </div>
+                        </div>
+
+                        <div class="row-item">
+                            <div class="item-main">
+                                <div class="item-label">Lebensmittel-Monatsbudget</div>
+                                <div class="item-hint">Formel: <span id="food-formula-text">300 € / 30 × 0 Tage</span> = <strong id="kpi-food-rest" style="color:var(--blue);">0,00 €</strong></div>
+                            </div>
+                            <div class="euro-wrap">
+                                <input type="number" step="5" id="input-food-monthly" oninput="onSettingInput('foodMonthly', this.value)">
+                            </div>
+                        </div>
+
+                        <div class="row-item" style="flex-direction:column; align-items:stretch; gap:8px; padding-bottom:0;">
+                            <div style="display:flex; justify-content:space-between; align-items:center;">
+                                <span class="item-label">⛽ Sprit-Rechner (bis Geldeingang)</span>
+                                <strong id="kpi-fuel-cost" style="color:var(--blue); font-size:0.94rem;">0,00 €</strong>
+                            </div>
+                            <div class="grid-3">
+                                <div>
+                                    <label class="field-label" for="input-fuel-km">Geplante km</label>
+                                    <input type="number" step="10" id="input-fuel-km" oninput="onSettingInput('fuelKm', this.value)">
+                                </div>
+                                <div>
+                                    <label class="field-label" for="input-fuel-price">Diesel €/l</label>
+                                    <input type="number" step="0.01" id="input-fuel-price" oninput="onSettingInput('fuelPrice', this.value)">
+                                </div>
+                                <div>
+                                    <label class="field-label" for="input-fuel-cons">Verbrauch l/100</label>
+                                    <input type="number" step="0.1" id="input-fuel-cons" oninput="onSettingInput('fuelConsumption', this.value)">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Rechte Spalte: Noch offene Abbuchungen + Schnelle Einmal-Ausgabe -->
+                <div class="card" style="align-self:start;">
+                    <div class="card-header">
+                        <div>
+                            <div class="card-title">✅ Noch offene Abbuchungen (<span id="current-month-label">Monat</span>)</div>
+                            <div class="card-sub">Abgehakt = bereits abgebucht · Nicht abgehakt = geht noch ab</div>
+                        </div>
+                        <button type="button" class="btn btn-subtle btn-sm" onclick="confirmNewMonth()">Neuer Monat (alle wieder offen)</button>
+                    </div>
+
+                    <div id="checklist-container"></div>
+
+                    <!-- Schnelle Einmal-Ausgabe bis Geldeingang -->
+                    <div style="margin-top:16px; padding-top:14px; border-top:1px dashed var(--border-strong);">
+                        <div class="field-label" style="margin-bottom:8px;">⚡ Schnelle Einmal-Ausgabe bis zum Geldeingang</div>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                            <input type="text" id="ot-name" placeholder="z.B. Apotheke, Geschenk..." style="flex:1; min-width:140px;">
+                            <div class="euro-wrap" style="width:105px;">
+                                <input type="number" step="0.01" id="ot-amount" placeholder="0.00">
+                            </div>
+                            <button type="button" class="btn btn-primary btn-sm" onclick="addCurrentOneTime()">+ Hinzufügen</button>
+                        </div>
+                        <div id="onetime-list-container" style="margin-top:8px;"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================
+             TAB 2: MONATS-VORSCHAU (12 MONATE)
+             =================================================================== -->
+        <section id="tab-forecast" class="tab-view">
+
+            <!-- Steuerleiste: Selbstständigkeit in Vorschau koppeln -->
+            <div class="card card-orange">
+                <div class="flex-banner">
+                    <label class="toggle-label">
+                        <input type="checkbox" id="fc-se-toggle" onchange="onSelfEmpToggle(this.checked)">
+                        <span>🦊 Selbstständigkeit in Vorschau simulieren</span>
+                    </label>
+                    <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px;">
+                        <div id="fc-se-start-wrap" style="display:none; align-items:center; gap:8px;">
+                            <span style="font-size:0.8rem; font-weight:700; color:var(--text-secondary);">Start ab Monat:</span>
+                            <select id="fc-se-start-month" style="width:155px;" onchange="onSelfEmpStartChange(this.value)"></select>
+                        </div>
+                        <button type="button" class="btn btn-subtle btn-sm" onclick="switchTab('selfemp')">⚙ Szenario bearbeiten</button>
+                    </div>
+                </div>
+                <div id="fc-se-summary" class="card-sub" style="margin-top:8px; display:none;"></div>
+            </div>
+
+            <!-- Sonderposten-Planer -->
+            <div class="card" id="special-planner-card">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">✨ Sonderposten-Planer</div>
+                        <div class="card-sub">Plane einmalige Sonderausgaben (Urlaub, Werkstatt) oder Sondereinnahmen (Steuerrückzahlung, Bonus) ein</div>
+                    </div>
+                </div>
+                <div class="quick-add-grid">
+                    <div>
+                        <label class="field-label" for="sp-month">Monat</label>
+                        <select id="sp-month"></select>
+                    </div>
+                    <div>
+                        <label class="field-label" for="sp-name">Bezeichnung</label>
+                        <input type="text" id="sp-name" placeholder="z.B. Urlaub, Werkstatt, Bonus">
+                    </div>
+                    <div>
+                        <label class="field-label" for="sp-type">Typ</label>
+                        <select id="sp-type">
+                            <option value="expense">Sonderausgabe (−)</option>
+                            <option value="income">Sondereinnahme (+)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="field-label" for="sp-amount">Betrag (€)</label>
+                        <input type="number" step="0.01" id="sp-amount" placeholder="0.00">
+                    </div>
+                    <button type="button" class="btn btn-primary" onclick="addForecastSpecial()">+ Einplanen</button>
+                </div>
+            </div>
+
+            <!-- Helles Inline-SVG-Verlaufsdiagramm -->
+            <div class="card">
+                <div class="card-header" style="margin-bottom:6px;">
+                    <div>
+                        <div class="card-title">📈 12-Monats-Verlauf</div>
+                        <div class="card-sub">Balken = monatlicher Überschuss/Defizit · Orange Linie = voraussichtlicher Kontostand</div>
+                    </div>
+                    <div style="display:flex; gap:12px; font-size:0.76rem; font-weight:700; color:var(--text-secondary);">
+                        <span><strong style="color:var(--green-light);">■</strong> Überschuss</span>
+                        <span><strong style="color:var(--red-light);">■</strong> Defizit</span>
+                        <span><strong style="color:var(--orange);">●</strong> Kontostand</span>
+                    </div>
+                </div>
+                <div id="forecast-chart-wrap" class="chart-wrap"></div>
+            </div>
+
+            <!-- Aufklappbare 12-Monats-Tabelle -->
+            <div class="card">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">📅 Aufklappbare 12-Monats-Tabelle</div>
+                        <div class="card-sub">Klicke auf einen Monat, um alle Posten einzusehen, gezielt zu deaktivieren oder im Betrag anzupassen</div>
+                    </div>
+                </div>
+                <div id="forecast-months-list"></div>
+            </div>
+        </section>
+
+        <!-- ===================================================================
+             TAB 3: SELBSTSTÄNDIGKEIT (EIGENER PLANER)
+             =================================================================== -->
+        <section id="tab-selfemp" class="tab-view">
+
+            <!-- Aktivierung für die 12-Monats-Vorschau -->
+            <div class="card card-orange">
+                <div class="flex-banner">
+                    <label class="toggle-label">
+                        <input type="checkbox" id="se-enable-toggle" onchange="onSelfEmpToggle(this.checked)">
+                        <span>Dieses Szenario in der 12-Monats-Vorschau aktivieren</span>
+                    </label>
+                    <div style="display:flex; align-items:center; gap:8px;">
+                        <span style="font-size:0.8rem; font-weight:700; color:var(--text-secondary);">Startmonat:</span>
+                        <select id="se-start-month" style="width:155px;" onchange="onSelfEmpStartChange(this.value)"></select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Live-Auswertungs-Karten -->
+            <div class="kpi-grid">
+                <div class="kpi-card kpi-blue">
+                    <div class="kpi-label">
+                        <span>Verfügbares Netto / Monat</span>
+                        <span id="se-kpi-net-badge" class="badge badge-blue">nach Steuer</span>
+                    </div>
+                    <div id="se-kpi-net" class="kpi-value" style="color:var(--text-main);">0,00 €</div>
+                    <div id="se-kpi-net-foot" class="kpi-foot">Honorar netto + ggf. Zuschuss</div>
+                </div>
+
+                <div class="kpi-card kpi-amber">
+                    <div class="kpi-label">
+                        <span>Monatliche Gesamtkosten</span>
+                        <span class="badge badge-amber">inkl. Anteilig</span>
+                    </div>
+                    <div id="se-kpi-costs" class="kpi-value" style="color:var(--red);">-0,00 €</div>
+                    <div id="se-kpi-costs-foot" class="kpi-foot">Fix + Quartal/Jahr + Essen + SE-Kosten</div>
+                </div>
+
+                <div id="se-kpi-saldo-card" class="kpi-card hero-pos">
+                    <div class="kpi-label">
+                        <span>Monatlicher Überschuss / Defizit</span>
+                        <span class="badge badge-white">Szenario</span>
+                    </div>
+                    <div id="se-kpi-saldo" class="kpi-value">0,00 €</div>
+                    <div id="se-kpi-saldo-foot" class="kpi-foot">Ergebnis pro Monat</div>
+                </div>
+            </div>
+
+            <!-- Break-Even-Rechner -->
+            <div class="breakeven-box">
+                <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
+                    <div>
+                        <div class="card-title" style="color:var(--orange);">🎯 Break-Even-Rechner (Nötiger Brutto-Umsatz)</div>
+                        <div class="card-sub">So viel Brutto-Honorar brauchst du pro Monat, um alle Kosten inkl. Steuer-Puffer exakt auf 0 € zu decken:</div>
+                    </div>
+                </div>
+                <div class="grid-2" style="margin-top:4px;">
+                    <div style="background:#ffffff; border:1px solid var(--orange-border); border-radius:10px; padding:12px;">
+                        <div style="font-size:0.74rem; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Ohne Gründerzuschuss (dauerhaft)</div>
+                        <div id="se-be-no-gz" style="font-size:1.55rem; font-weight:800; color:var(--orange); margin-top:2px;">0,00 €</div>
+                        <div style="font-size:0.74rem; color:var(--text-muted);">Brutto-Umsatz / Monat nötig</div>
+                    </div>
+                    <div id="se-be-gz-box" style="background:#ffffff; border:1px solid var(--green-border); border-radius:10px; padding:12px; display:none;">
+                        <div style="font-size:0.74rem; font-weight:700; color:var(--green); text-transform:uppercase;">Während Gründerzuschuss (<span id="se-be-gz-months">6</span> Mon.)</div>
+                        <div id="se-be-with-gz" style="font-size:1.55rem; font-weight:800; color:var(--green); margin-top:2px;">0,00 €</div>
+                        <div style="font-size:0.74rem; color:var(--text-muted);">Brutto-Umsatz / Monat nötig</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <!-- Linke Spalte: Umsatz, Steuer, Gründerzuschuss & Übergangs-Schalter -->
+                <div style="display:flex; flex-direction:column; gap:18px;">
+                    <div class="card" style="display:flex; flex-direction:column; gap:14px;">
+                        <div class="card-header" style="margin-bottom:0;">
+                            <div>
+                                <div class="card-title">💼 Umsatz, Steuer-Puffer & Zuschuss</div>
+                                <div class="card-sub">Alle Werte live mit Slider oder direkter Eingabe anpassbar</div>
+                            </div>
+                        </div>
+
+                        <!-- Brutto-Umsatz -->
+                        <div class="slider-box">
+                            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+                                <span style="font-size:0.86rem; font-weight:700;">Erwarteter Brutto-Umsatz / Monat</span>
+                                <div class="euro-wrap">
+                                    <input type="number" step="50" id="se-gross-num" oninput="onSelfEmpGrossInput(this.value, 'num')">
+                                </div>
+                            </div>
+                            <input type="range" id="se-gross-slider" min="0" max="8000" step="50" oninput="onSelfEmpGrossInput(this.value, 'slider')">
+                        </div>
+
+                        <!-- Steuer- & Vorsorge-Puffer -->
+                        <div class="slider-box">
+                            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+                                <span style="font-size:0.86rem; font-weight:700;">Steuer- & Vorsorge-Puffer</span>
+                                <div class="pct-wrap">
+                                    <input type="number" step="1" min="0" max="60" id="se-tax-num" oninput="onSelfEmpTaxInput(this.value, 'num')">
+                                </div>
+                            </div>
+                            <input type="range" id="se-tax-slider" min="0" max="60" step="1" oninput="onSelfEmpTaxInput(this.value, 'slider')">
+                            <div style="display:flex; justify-content:space-between; font-size:0.78rem; padding-top:4px; border-top:1px dashed var(--border-strong);">
+                                <span style="color:var(--text-muted);">Rücklage Finanzamt: <strong id="se-tax-euro" style="color:var(--amber);">0,00 €</strong></span>
+                                <span style="color:var(--text-muted);">Echtes Netto-Honorar: <strong id="se-net-euro" style="color:var(--green);">0,00 €</strong></span>
+                            </div>
+                        </div>
+
+                        <!-- Optionaler Gründerzuschuss -->
+                        <div class="slider-box">
+                            <label class="toggle-label">
+                                <input type="checkbox" id="se-gz-toggle" onchange="onSelfEmpField('gzEnabled', this.checked, true)">
+                                <span>Gründerzuschuss einplanen</span>
+                            </label>
+                            <div id="se-gz-fields" class="grid-2" style="margin-top:4px; gap:10px;">
+                                <div>
+                                    <label class="field-label" for="se-gz-amount">Betrag / Monat (€)</label>
+                                    <input type="number" step="50" id="se-gz-amount" oninput="onSelfEmpField('gzAmount', this.value, false)">
+                                </div>
+                                <div>
+                                    <label class="field-label" for="se-gz-months">Laufzeit (Monate)</label>
+                                    <input type="number" step="1" min="1" max="15" id="se-gz-months" oninput="onSelfEmpField('gzMonths', this.value, false)">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Übergangs-Schalter -->
+                        <div class="slider-box" style="background:var(--blue-soft); border-color:var(--blue-border);">
+                            <div style="font-size:0.78rem; font-weight:800; color:var(--blue); text-transform:uppercase;">Übergangs-Schalter</div>
+                            <label class="toggle-label">
+                                <input type="checkbox" id="se-drop-income" onchange="onSelfEmpField('dropRegularIncome', this.checked, false)">
+                                <span>Bisheriges Angestellten-Einkommen fällt weg</span>
+                            </label>
+                            <label class="toggle-label">
+                                <input type="checkbox" id="se-drop-rent" onchange="onSelfEmpField('dropRent', this.checked, false)">
+                                <span>Keine Miete mehr zahlen</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Rechte Spalte: Zusätzliche monatliche Kosten in der Selbstständigkeit -->
+                <div class="card" style="align-self:start;">
+                    <div class="card-header">
+                        <div>
+                            <div class="card-title">🧾 Zusätzliche Selbstständigen-Kosten</div>
+                            <div class="card-sub">Monatliche Kosten, die erst mit der Selbstständigkeit dazukommen</div>
+                        </div>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="addSelfEmpCost()">+ Kostenpunkt</button>
+                    </div>
+                    <div id="se-costs-list"></div>
+                    <div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border); display:flex; justify-content:space-between; font-size:0.86rem; font-weight:800;">
+                        <span>Summe zusätzliche SE-Kosten:</span>
+                        <span id="se-extra-costs-sum" style="color:var(--red);">0,00 €</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================
+             TAB 4: POSTEN & BACKUP
+             =================================================================== -->
+        <section id="tab-manage" class="tab-view">
+
+            <!-- JSON-Backup -->
+            <div class="card">
+                <div class="card-header" style="margin-bottom:0;">
+                    <div>
+                        <div class="card-title">💾 Daten-Sicherung (JSON-Backup)</div>
+                        <div class="card-sub">Alle Daten liegen sicher im lokalen Browser-Speicher. Exportiere jederzeit eine Backup-Datei.</div>
+                    </div>
+                    <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                        <button type="button" class="btn btn-primary" onclick="exportBackup()">⬇ JSON Export</button>
+                        <label class="btn btn-blue" style="cursor:pointer;">
+                            ⬆ JSON Import
+                            <input type="file" accept=".json" onchange="importBackup(event)" style="display:none;">
+                        </label>
+                        <button type="button" class="btn btn-danger-soft" onclick="confirmResetDefaults()">Auf Startwerte zurücksetzen</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Neuen Posten anlegen -->
+            <div class="card">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">➕ Neuen Posten hinzufügen</div>
+                        <div class="card-sub">Monatliche oder periodische Einnahmen und Fixkosten</div>
+                    </div>
+                </div>
+                <div class="quick-add-grid">
+                    <div>
+                        <label class="field-label" for="new-item-type">Typ</label>
+                        <select id="new-item-type">
+                            <option value="expense">Ausgabe (−)</option>
+                            <option value="income">Einnahme (+)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="field-label" for="new-item-name">Bezeichnung</label>
+                        <input type="text" id="new-item-name" placeholder="z.B. Versicherung, Nebeneinkommen...">
+                    </div>
+                    <div>
+                        <label class="field-label" for="new-item-cycle">Rhythmus</label>
+                        <select id="new-item-cycle">
+                            <option value="all">Monatlich (Alle 12)</option>
+                            <option value="q1">Quartal (Jan/Apr/Jul/Okt)</option>
+                            <option value="q2">Quartal (Feb/Mai/Aug/Nov)</option>
+                            <option value="y1">Jährlich (Mai)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="field-label" for="new-item-amount">Betrag (€)</label>
+                        <input type="number" step="0.01" id="new-item-amount" placeholder="0.00">
+                    </div>
+                    <button type="button" class="btn btn-primary" onclick="addNewPosten()">Hinzufügen</button>
+                </div>
+            </div>
+
+            <!-- Alle Einnahmen & Ausgaben -->
+            <div class="card">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">📋 Einnahmen & Fixkosten verwalten</div>
+                        <div class="card-sub">Direkt live editierbar · Monats-Buttons (Jan–Dez) anklickbar</div>
+                    </div>
+                </div>
+                <div id="manage-items-list"></div>
+            </div>
+
+            <!-- Rücklagen & Depots (sauber getrennt, OHNE Runway-Check) -->
+            <div class="card">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">🏦 Rücklagen & Depots</div>
+                        <div class="card-sub">Sauber getrennt vom laufenden Alltagskonto</div>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        <span id="reserves-total-badge" class="badge badge-green" style="font-size:0.84rem; padding:4px 12px;">Gesamt: 0,00 €</span>
+                        <button type="button" class="btn btn-subtle btn-sm" onclick="addReserve()">+ Rücklage</button>
+                    </div>
+                </div>
+                <div id="manage-reserves-list"></div>
+            </div>
+
+        </section>
+    </main>
+
+    <!-- Mobile Bottom Navigation (4 Tabs) -->
+    <nav class="mobile-nav" aria-label="Mobile Navigation">
+        <button type="button" id="mnav-current" class="active" onclick="switchTab('current')">
+            <span style="font-size:1.1rem;">🦊</span>
+            <span>Aktuell</span>
+        </button>
+        <button type="button" id="mnav-forecast" onclick="switchTab('forecast')">
+            <span style="font-size:1.1rem;">📅</span>
+            <span>Vorschau</span>
+        </button>
+        <button type="button" id="mnav-selfemp" onclick="switchTab('selfemp')">
+            <span style="font-size:1.1rem;">🚀</span>
+            <span>Selbstst.</span>
+        </button>
+        <button type="button" id="mnav-manage" onclick="switchTab('manage')">
+            <span style="font-size:1.1rem;">⚙️</span>
+            <span>Posten</span>
+        </button>
+    </nav>
+
+    <script>
+        /* =====================================================================
+           1. KONSTANTEN & DATENMODELL (finanzfux_v5)
+           ===================================================================== */
+        const STORAGE_KEY = 'finanzfux_v5';
+        const MONTHS_FULL = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+        const MONTHS_SHORT = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+        const ALL_MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+
+        function getEndOfMonthISO() {
+            const now = new Date();
+            const last = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+            return `${last.getFullYear()}-${String(last.getMonth() + 1).padStart(2, '0')}-${String(last.getDate()).padStart(2, '0')}`;
+        }
+
+        function getNext12Months() {
+            const now = new Date();
+            const list = [];
+            for (let i = 1; i <= 12; i++) {
+                const d = new Date(now.getFullYear(), now.getMonth() + i, 1);
+                const y = d.getFullYear();
+                const mNum = d.getMonth() + 1;
+                const key = `${y}-${String(mNum).padStart(2, '0')}`;
+                list.push({
+                    key,
+                    year: y,
+                    monthNum: mNum,
+                    shortLabel: `${MONTHS_SHORT[mNum - 1]} ${y}`,
+                    shortAxis: `${MONTHS_SHORT[mNum - 1]} ${String(y).slice(-2)}`,
+                    fullLabel: `${MONTHS_FULL[mNum - 1]} ${y}`
+                });
+            }
+            return list;
+        }
+
+        function getDefaultState() {
+            const nextMonths = getNext12Months();
+            return {
+                settings: {
+                    nextPayday: getEndOfMonthISO(),
+                    foodMonthly: 300,
+                    fuelConsumption: 5.2,
+                    fuelPrice: 1.55,
+                    fuelKm: 0
+                },
+                liquidAccounts: [
+                    { id: 'liq_sparda', name: 'Sparda', balance: 4.00 },
+                    { id: 'liq_trade', name: 'Trade', balance: 1700.00 },
+                    { id: 'liq_bar', name: 'Bar', balance: 0.00 }
+                ],
+                items: [
+                    // Einnahmen
+                    { id: 'inc_evj', name: 'Ev. Jugend', type: 'income', amount: 2346.00, months: [...ALL_MONTHS], paid: true, monthOverride: null },
+                    // Monatliche Fixkosten
+                    { id: 'exp_miete', name: 'Miete', type: 'expense', amount: 686.00, months: [...ALL_MONTHS], paid: true, monthOverride: null, isRent: true },
+                    { id: 'exp_strom', name: 'Strom', type: 'expense', amount: 37.00, months: [...ALL_MONTHS], paid: true, monthOverride: null },
+                    { id: 'exp_internet', name: 'Internet', type: 'expense', amount: 12.00, months: [...ALL_MONTHS], paid: false, monthOverride: null },
+                    { id: 'exp_trading', name: 'Trading', type: 'expense', amount: 50.00, months: [...ALL_MONTHS], paid: true, monthOverride: null },
+                    { id: 'exp_media', name: 'Media', type: 'expense', amount: 19.00, months: [...ALL_MONTHS], paid: false, monthOverride: null },
+                    { id: 'exp_kredit', name: 'Kredit', type: 'expense', amount: 200.00, months: [...ALL_MONTHS], paid: false, monthOverride: null },
+                    { id: 'exp_autofin', name: 'Finanzierung Auto', type: 'expense', amount: 95.00, months: [...ALL_MONTHS], paid: true, monthOverride: null },
+                    { id: 'exp_music', name: 'Music', type: 'expense', amount: 15.00, months: [...ALL_MONTHS], paid: false, monthOverride: null },
+                    { id: 'exp_handy', name: 'Handy', type: 'expense', amount: 11.00, months: [...ALL_MONTHS], paid: false, monthOverride: null },
+                    // Quartals- & Jahreskosten
+                    { id: 'exp_gez', name: 'GEZ', type: 'expense', amount: 54.00, months: [1, 4, 7, 10], paid: true, monthOverride: null },
+                    { id: 'exp_huk', name: 'HUK Auto', type: 'expense', amount: 121.00, months: [2, 5, 8, 11], paid: true, monthOverride: null },
+                    { id: 'exp_kfz', name: 'Auto Steuer', type: 'expense', amount: 190.00, months: [5], paid: true, monthOverride: null }
+                ],
+                currentOneTime: [],
+                reserves: [
+                    { id: 'res_depot', name: 'Depot', balance: 1750.00 },
+                    { id: 'res_spar', name: 'Sparsumme', balance: 8000.00 },
+                    { id: 'res_db', name: 'DB', balance: 1600.00 },
+                    { id: 'res_consors', name: 'Consors', balance: 400.00 }
+                ],
+                selfEmp: {
+                    enabled: false,
+                    startMonthKey: nextMonths[0] ? nextMonths[0].key : '',
+                    grossRevenue: 2500,
+                    taxPercent: 30,
+                    gzEnabled: false,
+                    gzAmount: 1500,
+                    gzMonths: 6,
+                    dropRegularIncome: true,
+                    dropRent: true,
+                    extraCosts: [
+                        { id: 'sec_kv', name: 'Krankenversicherung (KV/PV)', amount: 250 },
+                        { id: 'sec_tools', name: 'Betriebskosten / Tools', amount: 80 }
+                    ]
+                },
+                forecastSpecials: [],
+                forecastOverrides: {}
+            };
+        }
+
+        let state = loadState();
+        let activeTab = 'current';
+        let expandedMonths = {};
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return getDefaultState();
+                const parsed = JSON.parse(raw);
+                const def = getDefaultState();
+                return {
+                    ...def,
+                    ...parsed,
+                    settings: { ...def.settings, ...(parsed.settings || {}) },
+                    selfEmp: {
+                        ...def.selfEmp,
+                        ...(parsed.selfEmp || {}),
+                        extraCosts: Array.isArray(parsed.selfEmp?.extraCosts) ? parsed.selfEmp.extraCosts : def.selfEmp.extraCosts
+                    },
+                    currentOneTime: Array.isArray(parsed.currentOneTime) ? parsed.currentOneTime : [],
+                    forecastSpecials: Array.isArray(parsed.forecastSpecials) ? parsed.forecastSpecials : [],
+                    forecastOverrides: parsed.forecastOverrides || {}
+                };
+            } catch (e) {
+                return getDefaultState();
+            }
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            } catch (e) {
+                showToast('Speichern im Browser fehlgeschlagen.', 'error');
+            }
+        }
+
+        /* =====================================================================
+           2. HILFSFUNKTIONEN
+           ===================================================================== */
+        function fmtEuro(val) {
+            const n = Number(val) || 0;
+            return n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+        }
+
+        function fmtEuroShort(val) {
+            const n = Math.round(Number(val) || 0);
+            return n.toLocaleString('de-DE') + ' €';
+        }
+
+        function num(val) {
+            const p = parseFloat(val);
+            return isNaN(p) ? 0 : p;
+        }
+
+        function escHtml(str) {
+            return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
+        function calculateRemainingDays() {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const iso = state.settings.nextPayday || getEndOfMonthISO();
+            const parts = iso.split('-');
+            const target = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+            target.setHours(0, 0, 0, 0);
+            return Math.max(0, Math.ceil((target - today) / (1000 * 60 * 60 * 24)));
+        }
+
+        function showToast(msg, type = 'success') {
+            const box = document.getElementById('toast-box');
+            const el = document.createElement('div');
+            el.className = `toast ${type}`;
+            el.textContent = msg;
+            box.appendChild(el);
+            setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 250); }, 2600);
+        }
+
+        function openConfirm(title, text, onConfirm) {
+            const backdrop = document.getElementById('modal-backdrop');
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-text').textContent = text;
+            backdrop.classList.add('open');
+
+            const okBtn = document.getElementById('modal-ok');
+            const cancelBtn = document.getElementById('modal-cancel');
+            const close = () => { backdrop.classList.remove('open'); okBtn.onclick = null; cancelBtn.onclick = null; };
+            cancelBtn.onclick = close;
+            okBtn.onclick = () => { close(); onConfirm(); };
+        }
+
+        /* =====================================================================
+           3. NAVIGATION (4 TABS)
+           ===================================================================== */
+        function switchTab(tab) {
+            activeTab = tab;
+            ['current', 'forecast', 'selfemp', 'manage'].forEach(t => {
+                document.getElementById(`tab-${t}`).classList.toggle('active', t === tab);
+                document.getElementById(`dnav-${t}`).classList.toggle('active', t === tab);
+                document.getElementById(`mnav-${t}`).classList.toggle('active', t === tab);
+            });
+            if (tab === 'current') renderCurrentTab();
+            if (tab === 'forecast') renderForecastTab();
+            if (tab === 'selfemp') renderSelfEmpTab();
+            if (tab === 'manage') renderManageTab();
+        }
+
+        /* =====================================================================
+           4. TAB 1: AKTUELLE LAGE
+           ===================================================================== */
+        function renderCurrentTab() {
+            const currentMonth = new Date().getMonth() + 1;
+            document.getElementById('current-month-label').textContent = MONTHS_FULL[currentMonth - 1];
+            document.getElementById('input-payday').value = state.settings.nextPayday || getEndOfMonthISO();
+            document.getElementById('input-food-monthly').value = state.settings.foodMonthly;
+            document.getElementById('input-fuel-km').value = state.settings.fuelKm;
+            document.getElementById('input-fuel-price').value = state.settings.fuelPrice;
+            document.getElementById('input-fuel-cons').value = state.settings.fuelConsumption;
+
+            // Liquide Konten
+            document.getElementById('liquid-accounts-container').innerHTML = state.liquidAccounts.map(acc => `
+                <div class="row-item">
+                    <div class="item-main"><div class="item-label">${escHtml(acc.name)}</div></div>
+                    <div class="euro-wrap">
+                        <input type="number" step="0.01" value="${acc.balance}" oninput="onLiquidInput('${acc.id}', this.value)">
+                    </div>
+                </div>
+            `).join('');
+
+            // Fällige Fixkosten
+            const dueItems = state.items.filter(item =>
+                item.type === 'expense' && Array.isArray(item.months) && item.months.includes(currentMonth)
+            );
+
+            document.getElementById('checklist-container').innerHTML = dueItems.length === 0
+                ? '<p style="font-size:0.84rem; color:var(--text-muted);">Keine fälligen Fixkosten für diesen Monat.</p>'
+                : dueItems.map(item => {
+                    const effective = (item.monthOverride !== null && item.monthOverride !== undefined && item.monthOverride !== '')
+                        ? item.monthOverride : item.amount;
+                    const badge = item.months.length < 12
+                        ? `<span class="badge badge-purple">${item.months.length === 4 ? 'Quartal' : item.months.length === 1 ? 'Jährlich' : 'Periodisch'}</span>`
+                        : '';
+                    return `
+                        <div id="chk-row-${item.id}" class="row-item ${item.paid ? 'is-paid' : ''}">
+                            <button type="button" id="chk-btn-${item.id}" class="check-btn ${item.paid ? 'checked' : ''}" onclick="toggleExpensePaid('${item.id}')" aria-label="Abhaken">
+                                ${item.paid ? '✓' : ''}
+                            </button>
+                            <div class="item-main">
+                                <div class="item-label">${escHtml(item.name)} ${badge}</div>
+                                <div class="item-hint">Regelbetrag: ${fmtEuro(item.amount)}</div>
+                            </div>
+                            <div class="euro-wrap">
+                                <input type="number" step="0.01" value="${effective}" oninput="onExpenseOverrideInput('${item.id}', this.value)">
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+            renderOneTimeList();
+            updateCurrentKPIs();
+        }
+
+        function renderOneTimeList() {
+            const box = document.getElementById('onetime-list-container');
+            box.innerHTML = state.currentOneTime.map(ot => `
+                <div id="ot-row-${ot.id}" class="row-item ${ot.paid ? 'is-paid' : ''}" style="padding:7px 0;">
+                    <button type="button" id="ot-btn-${ot.id}" class="check-btn ${ot.paid ? 'checked' : ''}" onclick="toggleOneTimePaid('${ot.id}')">${ot.paid ? '✓' : ''}</button>
+                    <div class="item-main">
+                        <div class="item-label" style="font-size:0.85rem;">${escHtml(ot.name)} <span class="badge badge-orange">Einmalig</span></div>
+                    </div>
+                    <span style="font-weight:800; font-size:0.86rem;">${fmtEuro(ot.amount)}</span>
+                    <button type="button" class="btn btn-danger-soft btn-sm" onclick="deleteCurrentOneTime('${ot.id}')">×</button>
+                </div>
+            `).join('');
+        }
+
+        function updateCurrentKPIs() {
+            const currentMonth = new Date().getMonth() + 1;
+            const restDays = calculateRemainingDays();
+            const dayWord = restDays === 1 ? 'Tag' : 'Tage';
+
+            const liquidSum = state.liquidAccounts.reduce((s, a) => s + num(a.balance), 0);
+
+            let openFixedSum = 0;
+            let openCount = 0;
+            state.items.forEach(item => {
+                if (item.type === 'expense' && Array.isArray(item.months) && item.months.includes(currentMonth) && !item.paid) {
+                    const eff = (item.monthOverride !== null && item.monthOverride !== undefined && item.monthOverride !== '')
+                        ? num(item.monthOverride) : num(item.amount);
+                    openFixedSum += eff;
+                    openCount++;
+                }
+            });
+
+            let openOneTimeSum = 0;
+            state.currentOneTime.forEach(ot => {
+                if (!ot.paid) { openOneTimeSum += num(ot.amount); openCount++; }
+            });
+
+            const foodMonthly = num(state.settings.foodMonthly);
+            const foodRest = (foodMonthly / 30) * restDays;
+            const fuelCost = (num(state.settings.fuelKm) / 100) * num(state.settings.fuelConsumption) * num(state.settings.fuelPrice);
+
+            const openTotal = openFixedSum + openOneTimeSum + foodRest + fuelCost;
+            const saldo = liquidSum - openTotal;
+            const perDay = restDays > 0 ? saldo / restDays : saldo;
+
+            document.getElementById('payday-days-pill').textContent = `noch ${restDays} ${dayWord}`;
+            document.getElementById('food-formula-text').textContent = `${fmtEuroShort(foodMonthly)} / 30 × ${restDays} ${dayWord}`;
+            document.getElementById('kpi-food-rest').textContent = fmtEuro(foodRest);
+            document.getElementById('kpi-fuel-cost').textContent = fmtEuro(fuelCost);
+
+            document.getElementById('kpi-liquid').textContent = fmtEuro(liquidSum);
+            document.getElementById('kpi-open-total').textContent = `-${fmtEuro(openTotal)}`;
+            document.getElementById('kpi-open-badge').textContent = `${openCount} Posten + Variabel`;
+            document.getElementById('kpi-open-breakdown').textContent =
+                `Fix ${fmtEuroShort(openFixedSum)}${openOneTimeSum > 0 ? ' · Einmal ' + fmtEuroShort(openOneTimeSum) : ''} · Essen ${fmtEuroShort(foodRest)} · Sprit ${fmtEuroShort(fuelCost)}`;
+
+            const saldoCard = document.getElementById('kpi-saldo-card');
+            saldoCard.classList.remove('hero-pos', 'hero-neg');
+            saldoCard.classList.add(saldo >= 0 ? 'hero-pos' : 'hero-neg');
+
+            document.getElementById('kpi-saldo').textContent = fmtEuro(saldo);
+            document.getElementById('kpi-days-badge').textContent = `noch ${restDays} ${dayWord}`;
+            document.getElementById('kpi-saldo-perday').textContent = `${fmtEuro(perDay)} / Tag verfügbar`;
+        }
+
+        function onPaydayChange(val) { if (!val) return; state.settings.nextPayday = val; saveState(); updateCurrentKPIs(); }
+        function setPaydayEndOfMonth() { state.settings.nextPayday = getEndOfMonthISO(); document.getElementById('input-payday').value = state.settings.nextPayday; saveState(); updateCurrentKPIs(); }
+        function onLiquidInput(id, val) { const a = state.liquidAccounts.find(x => x.id === id); if (a) { a.balance = num(val); saveState(); updateCurrentKPIs(); } }
+        function onSettingInput(key, val) { state.settings[key] = num(val); saveState(); updateCurrentKPIs(); }
+
+        function toggleExpensePaid(id) {
+            const item = state.items.find(i => i.id === id);
+            if (!item) return;
+            item.paid = !item.paid;
+            saveState();
+            const row = document.getElementById(`chk-row-${id}`);
+            const btn = document.getElementById(`chk-btn-${id}`);
+            if (row) row.classList.toggle('is-paid', item.paid);
+            if (btn) { btn.classList.toggle('checked', item.paid); btn.textContent = item.paid ? '✓' : ''; }
+            updateCurrentKPIs();
+        }
+
+        function onExpenseOverrideInput(id, val) {
+            const item = state.items.find(i => i.id === id);
+            if (!item) return;
+            item.monthOverride = val === '' ? null : num(val);
+            saveState();
+            updateCurrentKPIs();
+        }
+
+        function addCurrentOneTime() {
+            const name = document.getElementById('ot-name').value.trim();
+            const amount = num(document.getElementById('ot-amount').value);
+            if (!name || amount <= 0) { showToast('Bitte Bezeichnung und Betrag > 0 eingeben.', 'error'); return; }
+            state.currentOneTime.push({ id: 'ot_' + Date.now(), name, amount, paid: false });
+            document.getElementById('ot-name').value = '';
+            document.getElementById('ot-amount').value = '';
+            saveState();
+            renderOneTimeList();
+            updateCurrentKPIs();
+        }
+
+        function toggleOneTimePaid(id) {
+            const ot = state.currentOneTime.find(x => x.id === id);
+            if (!ot) return;
+            ot.paid = !ot.paid;
+            saveState();
+            const row = document.getElementById(`ot-row-${id}`);
+            const btn = document.getElementById(`ot-btn-${id}`);
+            if (row) row.classList.toggle('is-paid', ot.paid);
+            if (btn) { btn.classList.toggle('checked', ot.paid); btn.textContent = ot.paid ? '✓' : ''; }
+            updateCurrentKPIs();
+        }
+
+        function deleteCurrentOneTime(id) {
+            state.currentOneTime = state.currentOneTime.filter(x => x.id !== id);
+            saveState();
+            renderOneTimeList();
+            updateCurrentKPIs();
+        }
+
+        function confirmNewMonth() {
+            openConfirm(
+                'Neuer Monat starten?',
+                'Alle fälligen Fixkosten werden wieder auf „Offen“ gesetzt, Einmal-Ausgaben geleert und der nächste Geldeingang auf das Monatsende gestellt.',
+                () => {
+                    state.items.forEach(i => { if (i.type === 'expense') { i.paid = false; i.monthOverride = null; } });
+                    state.currentOneTime = [];
+                    state.settings.nextPayday = getEndOfMonthISO();
+                    saveState();
+                    renderCurrentTab();
+                    showToast('Neuer Monat gestartet – alle Posten stehen wieder auf Offen.');
+                }
+            );
+        }
+
+        /* =====================================================================
+           5. TAB 2: MONATS-VORSCHAU (12 MONATE + SELBSTSTÄNDIGKEITS-KOPPLUNG)
+           ===================================================================== */
+        function computeForecastData() {
+            const months = getNext12Months();
+            const startLiquid = state.liquidAccounts.reduce((s, a) => s + num(a.balance), 0);
+            let runningBalance = startLiquid;
+            const se = state.selfEmp;
+
+            let seMonthCounter = 0;
+
+            return months.map((m, idx) => {
+                const overrides = state.forecastOverrides[m.key] || {};
+                const isSeActive = !!se.enabled && !!se.startMonthKey && m.key >= se.startMonthKey;
+                const isSeStart = !!se.enabled && m.key === se.startMonthKey;
+                let seIndex = -1;
+                if (isSeActive) { seIndex = seMonthCounter; seMonthCounter++; }
+
+                // 1. Reguläre Einnahmen
+                const regIncomes = state.items
+                    .filter(i => i.type === 'income' && Array.isArray(i.months) && i.months.includes(m.monthNum))
+                    .map(inc => {
+                        const ov = overrides[inc.id] || {};
+                        const autoDrop = isSeActive && se.dropRegularIncome;
+                        const disabled = autoDrop ? (ov.disabled === false ? false : true) : !!ov.disabled;
+                        const hasOv = ov.amount !== undefined && ov.amount !== null && ov.amount !== '';
+                        const amount = hasOv ? num(ov.amount) : num(inc.amount);
+                        return { id: inc.id, name: inc.name, amount, baseAmount: num(inc.amount), disabled, autoDrop, hasOv: hasOv || ov.disabled !== undefined, type: 'income', isPeriodic: inc.months.length < 12 };
+                    });
+
+                // 2. Selbstständigkeits-Einnahmen (Netto-Honorar + ggf. Gründerzuschuss)
+                const seIncomes = [];
+                if (isSeActive) {
+                    const gross = num(se.grossRevenue);
+                    const taxPct = Math.min(60, Math.max(0, num(se.taxPercent)));
+                    const netHonorar = gross * (1 - taxPct / 100);
+                    seIncomes.push({
+                        id: 'se_net',
+                        name: `Netto-Honorar (nach ${taxPct}% Steuer)`,
+                        amount: netHonorar,
+                        type: 'income',
+                        isSeItem: true
+                    });
+                    if (se.gzEnabled && seIndex < num(se.gzMonths)) {
+                        seIncomes.push({
+                            id: 'se_gz',
+                            name: `Gründerzuschuss (Monat ${seIndex + 1}/${num(se.gzMonths)})`,
+                            amount: num(se.gzAmount),
+                            type: 'income',
+                            isSeItem: true
+                        });
+                    }
+                }
+
+                // 3. Reguläre Ausgaben + Lebensmittel
+                const regExpenses = state.items
+                    .filter(i => i.type === 'expense' && Array.isArray(i.months) && i.months.includes(m.monthNum))
+                    .map(exp => {
+                        const ov = overrides[exp.id] || {};
+                        const isRent = !!exp.isRent || exp.name.toLowerCase().includes('miete');
+                        const autoDrop = isSeActive && se.dropRent && isRent;
+                        const disabled = autoDrop ? (ov.disabled === false ? false : true) : !!ov.disabled;
+                        const hasOv = ov.amount !== undefined && ov.amount !== null && ov.amount !== '';
+                        const amount = hasOv ? num(ov.amount) : num(exp.amount);
+                        return { id: exp.id, name: exp.name, amount, baseAmount: num(exp.amount), disabled, autoDrop, hasOv: hasOv || ov.disabled !== undefined, type: 'expense', isPeriodic: exp.months.length < 12 };
+                    });
+
+                // Lebensmittelbudget als regulärer Posten in der Vorschau
+                const foodOv = overrides['__food'] || {};
+                const foodHasOv = foodOv.amount !== undefined && foodOv.amount !== null && foodOv.amount !== '';
+                regExpenses.push({
+                    id: '__food',
+                    name: 'Lebensmittel-Budget',
+                    amount: foodHasOv ? num(foodOv.amount) : num(state.settings.foodMonthly),
+                    baseAmount: num(state.settings.foodMonthly),
+                    disabled: !!foodOv.disabled,
+                    autoDrop: false,
+                    hasOv: foodHasOv || foodOv.disabled !== undefined,
+                    type: 'expense',
+                    isPeriodic: false
+                });
+
+                // 4. Zusätzliche Selbstständigen-Kosten
+                const seExpenses = [];
+                if (isSeActive) {
+                    (se.extraCosts || []).forEach(c => {
+                        seExpenses.push({
+                            id: 'se_cost_' + c.id,
+                            name: c.name,
+                            amount: num(c.amount),
+                            type: 'expense',
+                            isSeItem: true
+                        });
+                    });
+                }
+
+                // 5. Sonderposten
+                const specials = state.forecastSpecials.filter(sp => sp.monthKey === m.key);
+
+                const incSum = regIncomes.reduce((s, i) => s + (i.disabled ? 0 : i.amount), 0)
+                    + seIncomes.reduce((s, i) => s + i.amount, 0)
+                    + specials.filter(sp => sp.type === 'income').reduce((s, sp) => s + num(sp.amount), 0);
+
+                const expSum = regExpenses.reduce((s, e) => s + (e.disabled ? 0 : e.amount), 0)
+                    + seExpenses.reduce((s, e) => s + e.amount, 0)
+                    + specials.filter(sp => sp.type === 'expense').reduce((s, sp) => s + num(sp.amount), 0);
+
+                const saldo = incSum - expSum;
+                runningBalance += saldo;
+
+                return { ...m, idx, isSeActive, isSeStart, regIncomes, seIncomes, regExpenses, seExpenses, specials, incSum, expSum, saldo, endBalance: runningBalance };
+            });
+        }
+
+        function syncSelfEmpSelects() {
+            const months = getNext12Months();
+            if (!state.selfEmp.startMonthKey || !months.some(m => m.key === state.selfEmp.startMonthKey)) {
+                state.selfEmp.startMonthKey = months[0].key;
+            }
+            const opts = months.map(m => `<option value="${m.key}">${m.shortLabel}</option>`).join('');
+            ['fc-se-start-month', 'se-start-month'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) { el.innerHTML = opts; el.value = state.selfEmp.startMonthKey; }
+            });
+            const fcToggle = document.getElementById('fc-se-toggle');
+            const seToggle = document.getElementById('se-enable-toggle');
+            if (fcToggle) fcToggle.checked = !!state.selfEmp.enabled;
+            if (seToggle) seToggle.checked = !!state.selfEmp.enabled;
+        }
+
+        function renderForecastTab() {
+            const months = getNext12Months();
+            syncSelfEmpSelects();
+
+            const spSelect = document.getElementById('sp-month');
+            const prevSp = spSelect.value;
+            spSelect.innerHTML = months.map(m => `<option value="${m.key}">${m.shortLabel}</option>`).join('');
+            if (prevSp && months.some(m => m.key === prevSp)) spSelect.value = prevSp;
+
+            const se = state.selfEmp;
+            document.getElementById('fc-se-start-wrap').style.display = se.enabled ? 'flex' : 'none';
+            const sumEl = document.getElementById('fc-se-summary');
+            if (se.enabled) {
+                const netH = num(se.grossRevenue) * (1 - num(se.taxPercent) / 100);
+                sumEl.style.display = 'block';
+                sumEl.innerHTML = `Aktiv ab <strong>${months.find(m => m.key === se.startMonthKey)?.shortLabel || ''}</strong>: Netto-Honorar <strong>${fmtEuro(netH)}</strong>${se.gzEnabled ? ` + Gründerzuschuss ${fmtEuro(se.gzAmount)} (${se.gzMonths} Mon.)` : ''}${se.dropRegularIncome ? ' · Angestellten-Gehalt entfällt' : ''}${se.dropRent ? ' · Miete entfällt' : ''}`;
+            } else {
+                sumEl.style.display = 'none';
+            }
+
+            const data = computeForecastData();
+            renderForecastChart(data);
+            renderForecastMonthsList(data);
+        }
+
+        function renderForecastChart(data) {
+            const wrap = document.getElementById('forecast-chart-wrap');
+            const width = 940, height = 235;
+            const padL = 58, padR = 24, padT = 26, padB = 34;
+            const chartW = width - padL - padR;
+            const chartH = height - padT - padB;
+
+            const allVals = [0];
+            data.forEach(d => allVals.push(d.saldo, d.endBalance));
+            const minV = Math.min(...allVals);
+            const maxV = Math.max(...allVals);
+            const range = Math.max(100, maxV - minV);
+            const yOf = v => padT + ((maxV - v) / range) * chartH;
+            const zeroY = yOf(0);
+            const stepX = chartW / data.length;
+
+            let bars = '', linePts = [], dots = '', labels = '', seMarker = '';
+
+            data.forEach((d, idx) => {
+                const cx = padL + idx * stepX + stepX / 2;
+                const barW = Math.min(28, stepX * 0.42);
+                const yVal = yOf(d.saldo);
+                const barY = Math.min(zeroY, yVal);
+                const barH = Math.max(2, Math.abs(yVal - zeroY));
+                const barColor = d.saldo >= 0 ? '#10b981' : '#ef4444';
+
+                if (d.isSeStart) {
+                    const mx = (padL + idx * stepX).toFixed(1);
+                    seMarker = `
+                        <line x1="${mx}" y1="${padT - 8}" x2="${mx}" y2="${padT + chartH}" stroke="#ea580c" stroke-width="2" stroke-dasharray="5 4"/>
+                        <text x="${Number(mx) + 5}" y="${padT - 10}" fill="#ea580c" font-size="10.5" font-weight="800">Start Selbstständigkeit →</text>
+                    `;
+                }
+
+                bars += `<rect x="${(cx - barW / 2).toFixed(1)}" y="${barY.toFixed(1)}" width="${barW.toFixed(1)}" height="${barH.toFixed(1)}" rx="4" fill="${barColor}" opacity="0.82"><title>${d.fullLabel}: Saldo ${fmtEuro(d.saldo)}</title></rect>`;
+
+                const lineY = yOf(d.endBalance);
+                linePts.push(`${cx.toFixed(1)},${lineY.toFixed(1)}`);
+                dots += `<circle cx="${cx.toFixed(1)}" cy="${lineY.toFixed(1)}" r="4.5" fill="#ea580c" stroke="#ffffff" stroke-width="2"><title>${d.fullLabel}: Kontostand ${fmtEuro(d.endBalance)}</title></circle>`;
+                labels += `<text x="${cx.toFixed(1)}" y="${height - 10}" text-anchor="middle" fill="${d.isSeActive ? '#ea580c' : '#475569'}" font-size="11" font-weight="700">${d.shortAxis}</text>`;
+            });
+
+            const gridLines = `
+                <line x1="${padL}" y1="${padT}" x2="${width - padR}" y2="${padT}" stroke="#e2e8f0" stroke-dasharray="3 3"/>
+                <text x="${padL - 8}" y="${padT + 4}" text-anchor="end" fill="#64748b" font-size="10" font-weight="600">${fmtEuroShort(maxV)}</text>
+                <line x1="${padL}" y1="${zeroY.toFixed(1)}" x2="${width - padR}" y2="${zeroY.toFixed(1)}" stroke="#94a3b8" stroke-width="1.3"/>
+                <text x="${padL - 8}" y="${(zeroY + 4).toFixed(1)}" text-anchor="end" fill="#334155" font-size="10" font-weight="700">0 €</text>
+                <line x1="${padL}" y1="${padT + chartH}" x2="${width - padR}" y2="${padT + chartH}" stroke="#e2e8f0" stroke-dasharray="3 3"/>
+                <text x="${padL - 8}" y="${padT + chartH + 4}" text-anchor="end" fill="#64748b" font-size="10" font-weight="600">${fmtEuroShort(minV)}</text>
+            `;
+
+            wrap.innerHTML = `
+                <svg viewBox="0 0 ${width} ${height}" style="width:100%; min-width:600px; height:auto; display:block;">
+                    ${gridLines}
+                    ${seMarker}
+                    ${bars}
+                    <polyline fill="none" stroke="#ea580c" stroke-width="2.8" stroke-linejoin="round" points="${linePts.join(' ')}"/>
+                    ${dots}
+                    ${labels}
+                </svg>
+            `;
+        }
+
+        function renderForecastMonthsList(data) {
+            const container = document.getElementById('forecast-months-list');
+            container.innerHTML = data.map(m => {
+                const isExpanded = !!expandedMonths[m.key];
+                const seBadge = m.isSeActive ? '<span class="badge badge-orange">🦊 Selbstständigkeit</span>' : '';
+                const periodicBadges = m.regExpenses
+                    .filter(e => e.isPeriodic && !e.disabled)
+                    .map(e => `<span class="badge badge-purple">${escHtml(e.name)} ${fmtEuroShort(e.amount)}</span>`)
+                    .join('');
+                const specialChips = m.specials.map(sp => `
+                    <span class="special-chip ${sp.type}">
+                        ${escHtml(sp.name)} ${sp.type === 'income' ? '+' : '−'}${fmtEuroShort(sp.amount)}
+                        <button type="button" class="chip-del" onclick="event.stopPropagation(); deleteForecastSpecial('${sp.id}')" title="Löschen">×</button>
+                    </span>
+                `).join('');
+
+                const saldoColor = m.saldo >= 0 ? 'var(--green)' : 'var(--red)';
+                const endColor = m.endBalance >= 0 ? 'var(--text-main)' : 'var(--red)';
+
+                const regRows = [...m.regIncomes, ...m.regExpenses].map(item => `
+                    <div class="row-item" style="padding:7px 0; opacity:${item.disabled ? '0.45' : '1'};">
+                        <button type="button" class="check-btn ${!item.disabled ? 'checked' : ''}"
+                            onclick="toggleForecastItem('${m.key}', '${item.id}', ${item.disabled})"
+                            title="Für diesen Monat aktivieren/deaktivieren">${!item.disabled ? '✓' : ''}</button>
+                        <div class="item-main">
+                            <div class="item-label" style="font-size:0.84rem;">
+                                ${escHtml(item.name)}
+                                <span class="badge ${item.type === 'income' ? 'badge-green' : 'badge-amber'}">${item.type === 'income' ? 'Einnahme' : 'Ausgabe'}</span>
+                                ${item.autoDrop ? '<span class="badge badge-orange">Entfällt (SE)</span>' : ''}
+                            </div>
+                        </div>
+                        ${item.hasOv ? `<button type="button" class="btn btn-subtle btn-sm" onclick="resetForecastOverride('${m.key}', '${item.id}')" title="Auf Standard zurücksetzen">↺</button>` : ''}
+                        <div class="euro-wrap" style="width:106px;">
+                            <input type="number" step="0.01" value="${item.amount}" oninput="onForecastOverrideAmount('${m.key}', '${item.id}', this.value)">
+                        </div>
+                    </div>
+                `).join('');
+
+                const seRows = [...m.seIncomes, ...m.seExpenses].map(item => `
+                    <div class="row-item" style="padding:7px 0;">
+                        <div class="item-main">
+                            <div class="item-label" style="font-size:0.84rem;">
+                                ${escHtml(item.name)}
+                                <span class="badge badge-orange">Selbstständigkeit</span>
+                            </div>
+                        </div>
+                        <span style="font-weight:800; font-size:0.86rem; color:${item.type === 'income' ? 'var(--green)' : 'var(--red)'};">
+                            ${item.type === 'income' ? '+' : '−'}${fmtEuro(item.amount)}
+                        </span>
+                    </div>
+                `).join('');
+
+                return `
+                    <div id="mcard-${m.key}" class="month-card ${isExpanded ? 'expanded' : ''} ${m.isSeActive ? 'is-se' : ''} ${m.specials.length > 0 ? 'has-special' : ''}">
+                        <div class="month-summary" onclick="toggleMonthExpand('${m.key}')">
+                            <div class="month-left">
+                                <span class="month-chevron">▶</span>
+                                <div>
+                                    <div style="font-weight:800; font-size:0.94rem;">${m.fullLabel}</div>
+                                    <div style="font-size:0.74rem; color:var(--text-muted);">
+                                        Ein <span id="ms-inc-${m.key}" style="color:var(--green); font-weight:700;">${fmtEuroShort(m.incSum)}</span> · Aus <span id="ms-exp-${m.key}" style="color:var(--red); font-weight:700;">${fmtEuroShort(m.expSum)}</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="month-badges">${seBadge}${periodicBadges}${specialChips}</div>
+                            <div class="month-numbers">
+                                <div class="m-stat">
+                                    <div class="m-stat-lbl">Monatssaldo</div>
+                                    <div id="ms-saldo-${m.key}" class="m-stat-val" style="color:${saldoColor};">${m.saldo >= 0 ? '+' : ''}${fmtEuro(m.saldo)}</div>
+                                </div>
+                                <div class="m-stat">
+                                    <div class="m-stat-lbl">Kontostand</div>
+                                    <div id="ms-end-${m.key}" class="m-stat-val" style="color:${endColor};">${fmtEuro(m.endBalance)}</div>
+                                </div>
+                                <button type="button" class="btn btn-subtle btn-sm" onclick="event.stopPropagation(); focusSpecialForMonth('${m.key}')">+ Sonderposten</button>
+                            </div>
+                        </div>
+                        <div class="month-details">
+                            <div style="font-size:0.74rem; color:var(--text-muted); margin-bottom:8px; font-weight:700;">
+                                Posten im ${m.fullLabel} (Betrag nur für diesen Monat anpassbar oder per Haken deaktivierbar):
+                            </div>
+                            ${regRows}
+                            ${seRows}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function updateForecastNumbersOnly() {
+            const data = computeForecastData();
+            renderForecastChart(data);
+            data.forEach(m => {
+                const incEl = document.getElementById(`ms-inc-${m.key}`);
+                const expEl = document.getElementById(`ms-exp-${m.key}`);
+                const saldoEl = document.getElementById(`ms-saldo-${m.key}`);
+                const endEl = document.getElementById(`ms-end-${m.key}`);
+                if (incEl) incEl.textContent = fmtEuroShort(m.incSum);
+                if (expEl) expEl.textContent = fmtEuroShort(m.expSum);
+                if (saldoEl) { saldoEl.textContent = `${m.saldo >= 0 ? '+' : ''}${fmtEuro(m.saldo)}`; saldoEl.style.color = m.saldo >= 0 ? 'var(--green)' : 'var(--red)'; }
+                if (endEl) { endEl.textContent = fmtEuro(m.endBalance); endEl.style.color = m.endBalance >= 0 ? 'var(--text-main)' : 'var(--red)'; }
+            });
+        }
+
+        function toggleMonthExpand(key) {
+            expandedMonths[key] = !expandedMonths[key];
+            const card = document.getElementById(`mcard-${key}`);
+            if (card) card.classList.toggle('expanded', expandedMonths[key]);
+        }
+
+        function focusSpecialForMonth(monthKey) {
+            document.getElementById('sp-month').value = monthKey;
+            document.getElementById('special-planner-card').scrollIntoView({ behavior: 'smooth', block: 'center' });
+            setTimeout(() => document.getElementById('sp-name').focus(), 220);
+        }
+
+        function addForecastSpecial() {
+            const monthKey = document.getElementById('sp-month').value;
+            const name = document.getElementById('sp-name').value.trim();
+            const type = document.getElementById('sp-type').value;
+            const amount = num(document.getElementById('sp-amount').value);
+            if (!name || amount <= 0) { showToast('Bitte Bezeichnung und Betrag > 0 eingeben.', 'error'); return; }
+            state.forecastSpecials.push({ id: 'fsp_' + Date.now(), monthKey, name, type, amount });
+            document.getElementById('sp-name').value = '';
+            document.getElementById('sp-amount').value = '';
+            saveState();
+            renderForecastTab();
+            showToast(`Sonderposten „${name}“ eingeplant.`);
+        }
+
+        function deleteForecastSpecial(id) {
+            state.forecastSpecials = state.forecastSpecials.filter(s => s.id !== id);
+            saveState();
+            renderForecastTab();
+        }
+
+        function toggleForecastItem(monthKey, itemId, currentlyDisabled) {
+            if (!state.forecastOverrides[monthKey]) state.forecastOverrides[monthKey] = {};
+            if (!state.forecastOverrides[monthKey][itemId]) state.forecastOverrides[monthKey][itemId] = {};
+            state.forecastOverrides[monthKey][itemId].disabled = !currentlyDisabled;
+            saveState();
+            renderForecastTab();
+        }
+
+        function onForecastOverrideAmount(monthKey, itemId, val) {
+            if (!state.forecastOverrides[monthKey]) state.forecastOverrides[monthKey] = {};
+            if (!state.forecastOverrides[monthKey][itemId]) state.forecastOverrides[monthKey][itemId] = {};
+            state.forecastOverrides[monthKey][itemId].amount = val === '' ? null : num(val);
+            saveState();
+            updateForecastNumbersOnly();
+        }
+
+        function resetForecastOverride(monthKey, itemId) {
+            if (state.forecastOverrides[monthKey]) {
+                delete state.forecastOverrides[monthKey][itemId];
+                saveState();
+                renderForecastTab();
+            }
+        }
+
+        /* =====================================================================
+           6. TAB 3: SELBSTSTÄNDIGKEIT (PLANER & BREAK-EVEN)
+           ===================================================================== */
+        function renderSelfEmpTab() {
+            syncSelfEmpSelects();
+            const se = state.selfEmp;
+
+            document.getElementById('se-gross-num').value = se.grossRevenue;
+            document.getElementById('se-gross-slider').value = Math.min(8000, num(se.grossRevenue));
+            document.getElementById('se-tax-num').value = se.taxPercent;
+            document.getElementById('se-tax-slider').value = Math.min(60, num(se.taxPercent));
+
+            document.getElementById('se-gz-toggle').checked = !!se.gzEnabled;
+            document.getElementById('se-gz-amount').value = se.gzAmount;
+            document.getElementById('se-gz-months').value = se.gzMonths;
+            document.getElementById('se-gz-fields').style.display = se.gzEnabled ? 'grid' : 'none';
+
+            document.getElementById('se-drop-income').checked = !!se.dropRegularIncome;
+            document.getElementById('se-drop-rent').checked = !!se.dropRent;
+
+            renderSelfEmpCostsList();
+            updateSelfEmpKPIs();
+        }
+
+        function renderSelfEmpCostsList() {
+            const box = document.getElementById('se-costs-list');
+            const list = state.selfEmp.extraCosts || [];
+            box.innerHTML = list.length === 0
+                ? '<p style="font-size:0.84rem; color:var(--text-muted);">Keine zusätzlichen Selbstständigen-Kosten angelegt.</p>'
+                : list.map(c => `
+                    <div class="row-item">
+                        <div class="item-main">
+                            <input type="text" value="${escHtml(c.name)}" placeholder="Kostenpunkt" oninput="onSelfEmpCostEdit('${c.id}', 'name', this.value)">
+                        </div>
+                        <div class="euro-wrap">
+                            <input type="number" step="5" value="${c.amount}" oninput="onSelfEmpCostEdit('${c.id}', 'amount', this.value)">
+                        </div>
+                        <button type="button" class="btn btn-danger-soft btn-sm" onclick="deleteSelfEmpCost('${c.id}')">×</button>
+                    </div>
+                `).join('');
+        }
+
+        function updateSelfEmpKPIs() {
+            const se = state.selfEmp;
+            const gross = num(se.grossRevenue);
+            const taxPct = Math.min(60, Math.max(0, num(se.taxPercent)));
+            const taxAmount = gross * (taxPct / 100);
+            const netHonorar = gross - taxAmount;
+            const gzActive = !!se.gzEnabled;
+            const gzAmount = gzActive ? num(se.gzAmount) : 0;
+
+            // Verbleibendes reguläres Einkommen (annualisiert / 12)
+            let regIncMonthly = 0;
+            if (!se.dropRegularIncome) {
+                state.items.filter(i => i.type === 'income').forEach(i => {
+                    regIncMonthly += (num(i.amount) * (Array.isArray(i.months) ? i.months.length : 12)) / 12;
+                });
+            }
+
+            // Monatliche Gesamtkosten (alle Fixkosten + anteilige Quartals-/Jahreskosten + Lebensmittel + SE-Zusatzkosten)
+            let baseExpensesMonthly = 0;
+            state.items.filter(i => i.type === 'expense').forEach(exp => {
+                const isRent = !!exp.isRent || exp.name.toLowerCase().includes('miete');
+                if (se.dropRent && isRent) return;
+                baseExpensesMonthly += (num(exp.amount) * (Array.isArray(exp.months) ? exp.months.length : 12)) / 12;
+            });
+            const foodMonthly = num(state.settings.foodMonthly);
+            const extraCostsSum = (se.extraCosts || []).reduce((s, c) => s + num(c.amount), 0);
+            const totalMonthlyCosts = baseExpensesMonthly + foodMonthly + extraCostsSum;
+
+            const availNet = netHonorar + gzAmount + regIncMonthly;
+            const saldo = availNet - totalMonthlyCosts;
+
+            // Break-Even Brutto-Umsatz
+            const netFactor = Math.max(0.01, 1 - taxPct / 100);
+            const neededNetNoGz = Math.max(0, totalMonthlyCosts - regIncMonthly);
+            const beNoGz = neededNetNoGz / netFactor;
+            const neededNetWithGz = Math.max(0, totalMonthlyCosts - regIncMonthly - num(se.gzAmount));
+            const beWithGz = neededNetWithGz / netFactor;
+
+            // DOM aktualisieren (ohne Fokusverlust)
+            document.getElementById('se-tax-euro').textContent = fmtEuro(taxAmount);
+            document.getElementById('se-net-euro').textContent = fmtEuro(netHonorar);
+            document.getElementById('se-extra-costs-sum').textContent = fmtEuro(extraCostsSum);
+
+            document.getElementById('se-kpi-net').textContent = fmtEuro(availNet);
+            document.getElementById('se-kpi-net-foot').textContent =
+                `Honorar netto ${fmtEuroShort(netHonorar)}${gzActive ? ' + Zuschuss ' + fmtEuroShort(gzAmount) : ''}${regIncMonthly > 0 ? ' + Angestellt ' + fmtEuroShort(regIncMonthly) : ''}`;
+
+            document.getElementById('se-kpi-costs').textContent = `-${fmtEuro(totalMonthlyCosts)}`;
+            document.getElementById('se-kpi-costs-foot').textContent =
+                `Privat/Fix ${fmtEuroShort(baseExpensesMonthly)} · Essen ${fmtEuroShort(foodMonthly)} · SE-Kosten ${fmtEuroShort(extraCostsSum)}`;
+
+            const saldoCard = document.getElementById('se-kpi-saldo-card');
+            saldoCard.classList.remove('hero-pos', 'hero-neg');
+            saldoCard.classList.add(saldo >= 0 ? 'hero-pos' : 'hero-neg');
+            document.getElementById('se-kpi-saldo').textContent = `${saldo >= 0 ? '+' : ''}${fmtEuro(saldo)}`;
+            document.getElementById('se-kpi-saldo-foot').textContent = saldo >= 0 ? 'Monatlicher Überschuss' : 'Monatliches Defizit';
+
+            document.getElementById('se-be-no-gz').textContent = fmtEuro(beNoGz);
+            const gzBox = document.getElementById('se-be-gz-box');
+            gzBox.style.display = gzActive ? 'block' : 'none';
+            if (gzActive) {
+                document.getElementById('se-be-gz-months').textContent = num(se.gzMonths);
+                document.getElementById('se-be-with-gz').textContent = fmtEuro(beWithGz);
+            }
+        }
+
+        function onSelfEmpToggle(checked) {
+            state.selfEmp.enabled = checked;
+            saveState();
+            syncSelfEmpSelects();
+            if (activeTab === 'forecast') renderForecastTab();
+        }
+
+        function onSelfEmpStartChange(val) {
+            state.selfEmp.startMonthKey = val;
+            saveState();
+            syncSelfEmpSelects();
+            if (activeTab === 'forecast') renderForecastTab();
+        }
+
+        function onSelfEmpGrossInput(val, source) {
+            const v = Math.max(0, num(val));
+            state.selfEmp.grossRevenue = v;
+            if (source === 'slider') document.getElementById('se-gross-num').value = v;
+            else document.getElementById('se-gross-slider').value = Math.min(8000, v);
+            saveState();
+            updateSelfEmpKPIs();
+        }
+
+        function onSelfEmpTaxInput(val, source) {
+            const v = Math.min(60, Math.max(0, num(val)));
+            state.selfEmp.taxPercent = v;
+            if (source === 'slider') document.getElementById('se-tax-num').value = v;
+            else document.getElementById('se-tax-slider').value = v;
+            saveState();
+            updateSelfEmpKPIs();
+        }
+
+        function onSelfEmpField(key, val, toggleGzBox) {
+            state.selfEmp[key] = typeof val === 'boolean' ? val : num(val);
+            if (toggleGzBox) document.getElementById('se-gz-fields').style.display = state.selfEmp.gzEnabled ? 'grid' : 'none';
+            saveState();
+            updateSelfEmpKPIs();
+        }
+
+        function onSelfEmpCostEdit(id, field, val) {
+            const c = state.selfEmp.extraCosts.find(x => x.id === id);
+            if (!c) return;
+            c[field] = field === 'amount' ? num(val) : val;
+            saveState();
+            updateSelfEmpKPIs();
+        }
+
+        function addSelfEmpCost() {
+            state.selfEmp.extraCosts.push({ id: 'sec_' + Date.now(), name: 'Neuer Kostenpunkt', amount: 0 });
+            saveState();
+            renderSelfEmpCostsList();
+            updateSelfEmpKPIs();
+        }
+
+        function deleteSelfEmpCost(id) {
+            state.selfEmp.extraCosts = state.selfEmp.extraCosts.filter(x => x.id !== id);
+            saveState();
+            renderSelfEmpCostsList();
+            updateSelfEmpKPIs();
+        }
+
+        /* =====================================================================
+           7. TAB 4: POSTEN, RÜCKLAGEN & BACKUP
+           ===================================================================== */
+        function renderManageTab() {
+            document.getElementById('manage-items-list').innerHTML = state.items.map(item => {
+                const pills = MONTHS_SHORT.map((mName, idx) => {
+                    const mNum = idx + 1;
+                    const active = Array.isArray(item.months) && item.months.includes(mNum);
+                    return `<button type="button" id="mpill-${item.id}-${mNum}" class="month-pill ${active ? 'active' : ''}" onclick="toggleItemMonth('${item.id}', ${mNum})">${mName}</button>`;
+                }).join('');
+                const rentBadge = item.isRent ? '<span class="badge badge-orange">Miete (SE-Schalter)</span>' : '';
+
+                return `
+                    <div class="manage-card-row">
+                        <div class="manage-top">
+                            <div style="display:flex; align-items:center; gap:6px;">
+                                <input type="text" value="${escHtml(item.name)}" placeholder="Bezeichnung" oninput="onItemEdit('${item.id}', 'name', this.value)">
+                                ${rentBadge}
+                            </div>
+                            <select onchange="onItemEdit('${item.id}', 'type', this.value)">
+                                <option value="expense" ${item.type === 'expense' ? 'selected' : ''}>Ausgabe (−)</option>
+                                <option value="income" ${item.type === 'income' ? 'selected' : ''}>Einnahme (+)</option>
+                            </select>
+                            <div class="euro-wrap" style="width:100%;">
+                                <input type="number" step="0.01" value="${item.amount}" oninput="onItemEdit('${item.id}', 'amount', this.value)">
+                            </div>
+                            <button type="button" class="btn btn-danger-soft btn-sm" onclick="deleteItem('${item.id}')">Löschen</button>
+                        </div>
+                        <div class="month-pills">
+                            <span style="font-size:0.72rem; color:var(--text-muted); font-weight:700; margin-right:4px;">Fällig:</span>
+                            ${pills}
+                            <button type="button" class="quick-pill" onclick="setItemMonthsPreset('${item.id}', 'all')">Alle</button>
+                            <button type="button" class="quick-pill" onclick="setItemMonthsPreset('${item.id}', 'quarter')">Quartal</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            const resBox = document.getElementById('manage-reserves-list');
+            resBox.innerHTML = state.reserves.length === 0
+                ? '<p style="font-size:0.84rem; color:var(--text-muted);">Keine Rücklagen angelegt.</p>'
+                : state.reserves.map(res => `
+                    <div class="row-item">
+                        <div class="item-main">
+                            <input type="text" value="${escHtml(res.name)}" placeholder="Konto / Depot" oninput="onReserveEdit('${res.id}', 'name', this.value)">
+                        </div>
+                        <div class="euro-wrap">
+                            <input type="number" step="0.01" value="${res.balance}" oninput="onReserveEdit('${res.id}', 'balance', this.value)">
+                        </div>
+                        <button type="button" class="btn btn-danger-soft btn-sm" onclick="deleteReserve('${res.id}')">Löschen</button>
+                    </div>
+                `).join('');
+
+            updateReservesSumBadge();
+        }
+
+        function updateReservesSumBadge() {
+            const sum = state.reserves.reduce((s, r) => s + num(r.balance), 0);
+            document.getElementById('reserves-total-badge').textContent = `Gesamt: ${fmtEuro(sum)}`;
+        }
+
+        function addNewPosten() {
+            const type = document.getElementById('new-item-type').value;
+            const name = document.getElementById('new-item-name').value.trim();
+            const cycle = document.getElementById('new-item-cycle').value;
+            const amount = num(document.getElementById('new-item-amount').value);
+            if (!name || amount < 0) { showToast('Bitte Bezeichnung und gültigen Betrag eingeben.', 'error'); return; }
+
+            let months = [...ALL_MONTHS];
+            if (cycle === 'q1') months = [1, 4, 7, 10];
+            if (cycle === 'q2') months = [2, 5, 8, 11];
+            if (cycle === 'y1') months = [5];
+
+            state.items.push({ id: 'item_' + Date.now(), name, type, amount, months, paid: false, monthOverride: null });
+            document.getElementById('new-item-name').value = '';
+            document.getElementById('new-item-amount').value = '';
+            saveState();
+            renderManageTab();
+            showToast(`Posten „${name}“ hinzugefügt.`);
+        }
+
+        function onItemEdit(id, field, val) {
+            const item = state.items.find(i => i.id === id);
+            if (!item) return;
+            item[field] = field === 'amount' ? num(val) : val;
+            saveState();
+        }
+
+        function toggleItemMonth(id, mNum) {
+            const item = state.items.find(i => i.id === id);
+            if (!item) return;
+            if (!Array.isArray(item.months)) item.months = [];
+            const idx = item.months.indexOf(mNum);
+            if (idx >= 0) item.months.splice(idx, 1);
+            else item.months.push(mNum);
+            item.months.sort((a, b) => a - b);
+            saveState();
+            const pill = document.getElementById(`mpill-${id}-${mNum}`);
+            if (pill) pill.classList.toggle('active', item.months.includes(mNum));
+        }
+
+        function setItemMonthsPreset(id, preset) {
+            const item = state.items.find(i => i.id === id);
+            if (!item) return;
+            item.months = preset === 'all' ? [...ALL_MONTHS] : [1, 4, 7, 10];
+            saveState();
+            for (let m = 1; m <= 12; m++) {
+                const pill = document.getElementById(`mpill-${id}-${m}`);
+                if (pill) pill.classList.toggle('active', item.months.includes(m));
+            }
+        }
+
+        function deleteItem(id) { state.items = state.items.filter(i => i.id !== id); saveState(); renderManageTab(); }
+        function onReserveEdit(id, field, val) { const r = state.reserves.find(x => x.id === id); if (r) { r[field] = field === 'balance' ? num(val) : val; saveState(); updateReservesSumBadge(); } }
+        function addReserve() { state.reserves.push({ id: 'res_' + Date.now(), name: 'Neue Rücklage', balance: 0 }); saveState(); renderManageTab(); }
+        function deleteReserve(id) { state.reserves = state.reserves.filter(x => x.id !== id); saveState(); renderManageTab(); }
+
+        /* =====================================================================
+           8. JSON EXPORT / IMPORT & RESET
+           ===================================================================== */
+        function exportBackup() {
+            try {
+                const now = new Date();
+                const fileName = `FinanzFux-${String(now.getDate()).padStart(2, '0')}-${String(now.getMonth() + 1).padStart(2, '0')}-${now.getFullYear()}.json`;
+                const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url; a.download = fileName;
+                document.body.appendChild(a); a.click(); document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 150);
+                showToast(`Backup gespeichert: ${fileName}`);
+            } catch (err) {
+                showToast('Export fehlgeschlagen.', 'error');
+            }
+        }
+
+        function importBackup(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (!parsed.liquidAccounts || !parsed.items) throw new Error('Ungültiges Format');
+                    const def = getDefaultState();
+                    state = {
+                        ...def,
+                        ...parsed,
+                        settings: { ...def.settings, ...(parsed.settings || {}) },
+                        selfEmp: { ...def.selfEmp, ...(parsed.selfEmp || {}), extraCosts: Array.isArray(parsed.selfEmp?.extraCosts) ? parsed.selfEmp.extraCosts : def.selfEmp.extraCosts },
+                        currentOneTime: Array.isArray(parsed.currentOneTime) ? parsed.currentOneTime : [],
+                        forecastSpecials: Array.isArray(parsed.forecastSpecials) ? parsed.forecastSpecials : [],
+                        forecastOverrides: parsed.forecastOverrides || {}
+                    };
+                    saveState();
+                    switchTab(activeTab);
+                    showToast('Backup erfolgreich eingespielt!');
+                } catch (err) {
+                    showToast('Ungültige FinanzFux-Backup-Datei.', 'error');
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        function confirmResetDefaults() {
+            openConfirm(
+                'Auf Startwerte zurücksetzen?',
+                'Alle Änderungen, Sonderposten und Selbstständigkeits-Einstellungen werden auf die Startwerte aus Kontokalk.ods zurückgesetzt.',
+                () => {
+                    state = getDefaultState();
+                    expandedMonths = {};
+                    saveState();
+                    switchTab(activeTab);
+                    showToast('Startwerte wiederhergestellt.');
+                }
+            );
+        }
+
+        /* =====================================================================
+           9. INITIALISIERUNG & 180x180 PNG-FAVICON-FALLBACK
+           ===================================================================== */
+        function generatePngFavicons() {
+            try {
+                const svgEl = document.getElementById('brand-fox-svg');
+                if (!svgEl) return;
+                const svgBlob = new Blob([new XMLSerializer().serializeToString(svgEl)], { type: 'image/svg+xml;charset=utf-8' });
+                const url = URL.createObjectURL(svgBlob);
+                const img = new Image();
+                img.onload = function() {
+                    try {
+                        const canvas = document.createElement('canvas');
+                        canvas.width = 180; canvas.height = 180;
+                        canvas.getContext('2d').drawImage(img, 0, 0, 180, 180);
+                        const pngDataUri = canvas.toDataURL('image/png');
+
+                        const appleLink = document.createElement('link');
+                        appleLink.rel = 'apple-touch-icon'; appleLink.sizes = '180x180'; appleLink.href = pngDataUri;
+                        document.head.appendChild(appleLink);
+
+                        const pngLink = document.createElement('link');
+                        pngLink.rel = 'icon'; pngLink.type = 'image/png'; pngLink.sizes = '180x180'; pngLink.href = pngDataUri;
+                        document.head.appendChild(pngLink);
+                    } catch (e) {} finally { URL.revokeObjectURL(url); }
+                };
+                img.src = url;
+            } catch (err) {}
+        }
+
+        window.onload = function() {
+            generatePngFavicons();
+            const now = new Date();
+            document.getElementById('header-date').textContent = now.toLocaleDateString('de-DE', {
+                weekday: 'long', day: '2-digit', month: 'long', year: 'numeric'
+            });
+            switchTab('current');
+        };
+    </script>
+</body>
+</html>
